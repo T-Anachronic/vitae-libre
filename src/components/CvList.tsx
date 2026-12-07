@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from 'react'
+import { createEmptyCv, duplicateCv, renameCv, setStatus } from '../model/cv'
+import { createExampleCv } from '../model/example'
+import { templates } from '../model/templates'
+import type { Cv, CvLanguage, CvStatus, TemplateId } from '../model/types'
+import { deleteCv, listCvs, saveCv } from '../storage/cvStore'
+import { formatCvDate } from './cvListDate'
+
+const statuses: Record<CvStatus, string> = {
+  'en-cours': 'En cours', termine: 'Terminé', exporte: 'Exporté', archive: 'Archivé',
+}
+
+function NewCvDialog({ close, created }: { close: () => void; created: (cv: Cv) => Promise<void> }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [name, setName] = useState('Mon CV')
+  const [language, setLanguage] = useState<CvLanguage>('fr')
+  const [template, setTemplate] = useState<TemplateId | null>(null)
+  const [example, setExample] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => { dialog.current?.showModal() }, [])
+
+  async function submit() {
+    if (!template || !name.trim() || busy) return
+    const cv = example ? { ...createExampleCv(language), name: name.trim() } : createEmptyCv(name.trim(), template, language)
+    setBusy(true)
+    try { await created(cv) } catch (reason) {
+      console.error('Création du CV impossible :', reason)
+      setError('Impossible de créer le CV. Réessaie.')
+      setBusy(false)
+    }
+  }
+
+  return <dialog ref={dialog} className="new-cv-dialog" onClose={close}>
+    <form onSubmit={(event) => { event.preventDefault(); void submit() }}>
+      <div className="dialog-heading"><h2>Nouveau CV</h2><button type="button" aria-label="Fermer" onClick={() => dialog.current?.close()}>✕</button></div>
+      <label className="form-field">Nom du CV<input autoFocus required value={name} onChange={(event) => setName(event.target.value)} /></label>
+      <fieldset><legend>Langue du CV</legend><div className="language-choice">
+        <button type="button" aria-pressed={language === 'fr'} onClick={() => setLanguage('fr')}>Français</button>
+        <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
+      </div></fieldset>
+      <fieldset><legend>Modèle</legend><div className="template-choices">
+        {Object.values(templates).map((item) => <button key={item.id} type="button" disabled={item.id !== 'lateral-gauche'}
+          aria-pressed={template === item.id} onClick={() => setTemplate(item.id)}>
+          <TemplateThumbnail templateId={item.id} /><span>{item.name}</span>{item.id !== 'lateral-gauche' && <small>Bientôt</small>}
+        </button>)}
+      </div></fieldset>
+      <p className="template-help">Choisis d'abord un modèle : il découpe la page en zones qui accueillent les blocs.</p>
+      <label className="check-field"><input type="checkbox" checked={example} onChange={(event) => setExample(event.target.checked)} /> Remplir avec un exemple</label>
+      {error && <p role="alert" className="list-error">{error}</p>}
+      <div className="dialog-footer"><button type="button" className="cancel-editor" onClick={() => dialog.current?.close()}>Annuler</button>
+        <button type="submit" className="save-editor" disabled={!template || !name.trim() || busy}>Créer le CV</button></div>
+    </form>
+  </dialog>
+}
+
+function TemplateThumbnail({ templateId }: { templateId: TemplateId }) {
+  return <span aria-hidden="true" className={`template-thumbnail thumbnail-${templateId}`}>
+    {templates[templateId].zones.map((zone) => <span key={zone.id} className={`thumbnail-${zone.id}`} />)}
+  </span>
+}
+
+function CvRow({ cv, change }: { cv: Cv; change: (operation: () => Promise<void>) => void }) {
+  function rename() {
+    const name = window.prompt('Nouveau nom du CV :', cv.name)
+    if (name?.trim() && name.trim() !== cv.name) change(() => saveCv(renameCv(cv, name.trim())))
+  }
+  return <tr>
+    <td><TemplateThumbnail templateId={cv.templateId} /></td>
+    <td><a href={`#/cv/${encodeURIComponent(cv.id)}`}>{cv.name}</a></td>
+    <td><span className={`status-dot status-${cv.status}`} />{statuses[cv.status]}</td>
+    <td>{templates[cv.templateId].name}</td><td>{cv.language.toUpperCase()}</td><td>{formatCvDate(cv.updatedAt)}</td>
+    <td><div className="row-actions">
+      <a href={`#/cv/${encodeURIComponent(cv.id)}`}>Ouvrir</a>
+      <button type="button" onClick={() => change(() => saveCv(duplicateCv(cv)))}>Dupliquer</button>
+      <button type="button" onClick={rename}>Renommer</button>
+      <label><span className="visually-hidden">Changer l'état de {cv.name}</span>
+        <select value={cv.status} onChange={(event) => change(() => saveCv(setStatus(cv, event.target.value as CvStatus)))}>
+          <option value="en-cours">En cours</option><option value="termine">Terminé</option>
+          {cv.status === 'exporte' && <option value="exporte" disabled>Exporté</option>}
+          <option value="archive">Archivé</option>
+        </select>
+      </label>
+      <button type="button" onClick={() => {
+        if (window.confirm(`Supprimer définitivement « ${cv.name} » ? Cette action ne peut pas être annulée.`)) change(() => deleteCv(cv.id))
+      }}>Supprimer</button>
+    </div></td>
+  </tr>
+}
+
+function CvTable({ cvs, change }: { cvs: Cv[]; change: (operation: () => Promise<void>) => void }) {
+  return <div className="table-scroll"><table className="cv-table"><thead><tr>
+    <th>Modèle</th><th>Nom</th><th>État</th><th>Modèle</th><th>Langue</th><th>Modification</th><th>Actions</th>
+  </tr></thead><tbody>{cvs.map((cv) => <CvRow key={cv.id} cv={cv} change={change} />)}</tbody></table></div>
+}
+
+export function CvList({ message }: { message: string }) {
+  const [cvs, setCvs] = useState<Cv[]>([])
+  const [loading, setLoading] = useState(true)
+  const [dialog, setDialog] = useState(false)
+  const [error, setError] = useState('')
+
+  async function refresh() { setCvs(await listCvs()) }
+  useEffect(() => {
+    let active = true
+    listCvs().then((items) => { if (active) setCvs(items) }).catch((reason: unknown) => {
+      console.error('Lecture des CV impossible :', reason)
+      if (active) setError('Impossible de lire les CV.')
+    }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+  function change(operation: () => Promise<void>) {
+    void operation().then(refresh).catch((reason: unknown) => {
+      console.error('Modification du CV impossible :', reason)
+      setError('Impossible de modifier le CV. Réessaie.')
+    })
+  }
+  const active = cvs.filter((cv) => cv.status !== 'archive')
+  const archived = cvs.filter((cv) => cv.status === 'archive')
+  return <main className="cv-list-page">
+    <header className="list-heading"><div><h1>Mes CV</h1><p>Tous tes CV, enregistrés dans ce navigateur.</p></div>
+      <button type="button" className="primary-button" onClick={() => setDialog(true)}>+ Nouveau CV</button></header>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert" className="list-error">{error}</p>}
+    {loading ? <p>Chargement…</p> : cvs.length === 0 ? <div className="empty-cvs"><h2>Crée ton premier CV</h2>
+      <button type="button" className="primary-button" onClick={() => setDialog(true)}>+ Nouveau CV</button></div> :
+      <>{active.length > 0 && <CvTable cvs={active} change={change} />}
+        {archived.length > 0 && <details className="archived-cvs"><summary>Archivés ({archived.length})</summary><CvTable cvs={archived} change={change} /></details>}</>}
+    <p className="list-footnote">Tes CV restent dans ce navigateur. Si tu vides les données du navigateur, ils seront effacés : pense à exporter un .json de secours (bientôt disponible).</p>
+    {dialog && <NewCvDialog close={() => setDialog(false)} created={async (cv) => {
+      await saveCv(cv)
+      window.location.hash = `#/cv/${encodeURIComponent(cv.id)}`
+    }} />}
+  </main>
+}

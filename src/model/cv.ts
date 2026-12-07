@@ -1,7 +1,7 @@
 import { blockLabels } from './labels'
 import { templates } from './templates'
-import { emptyRichText } from './richText'
-import type { Basics, Block, BlockType, Cv, CvLayout, CvStatus, EducationItem, ExperienceItem, ReferenceItem, SimpleItem, TemplateId, VisibleField, ZoneId } from './types'
+import { emptyRichText, richTextFromPlain, sanitizeRichText } from './richText'
+import type { Basics, Block, BlockType, Cv, CvLanguage, CvLayout, CvStatus, EducationItem, ExperienceItem, ReferenceItem, SimpleItem, TemplateId, VisibleField, ZoneId } from './types'
 
 export type BlockItem = ExperienceItem | EducationItem | SimpleItem | ReferenceItem
 
@@ -155,19 +155,111 @@ export function createBlock(type: BlockType, zone: ZoneId): Block {
   }
 }
 
-export function createEmptyCv(name: string): Cv {
+export function createEmptyCv(name: string, templateId: TemplateId, language: CvLanguage): Cv {
   const now = new Date().toISOString()
   return {
     schemaVersion: 1,
     id: crypto.randomUUID(),
     name,
     status: 'en-cours',
-    templateId: 'lateral-gauche',
-    layout: defaultLayout('lateral-gauche'),
+    templateId,
+    language,
+    layout: defaultLayout(templateId),
     createdAt: now,
     updatedAt: now,
     basics: emptyBasics(),
-    blocks: [createBlock('identity', 'side'), createBlock('summary', 'main')],
+    blocks: [createBlock('identity', templates[templateId].defaultZones.identity), createBlock('summary', templates[templateId].defaultZones.summary)],
+  }
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function normalizedText(value: unknown) {
+  return typeof value === 'string' ? richTextFromPlain(value) : sanitizeRichText(value)
+}
+
+export function normalizeCv(value: unknown): Cv | null {
+  if (!record(value) || value.schemaVersion !== 1 || typeof value.id !== 'string' || !value.id.trim() ||
+    typeof value.name !== 'string' || !Array.isArray(value.blocks)) return null
+  const templateId = value.templateId === undefined ? 'lateral-gauche' : value.templateId
+  if (typeof templateId !== 'string' || !Object.hasOwn(templates, templateId)) return null
+  const template = templates[templateId as TemplateId]
+  const statuses: CvStatus[] = ['en-cours', 'termine', 'exporte', 'archive']
+  if (value.status !== undefined && !statuses.includes(value.status as CvStatus)) return null
+  if (value.language !== undefined && value.language !== 'fr' && value.language !== 'en') return null
+  if (value.basics !== undefined && !record(value.basics)) return null
+  if (value.layout !== undefined && !record(value.layout)) return null
+  const basics = emptyBasics()
+  const sourceBasics = record(value.basics) ? value.basics : {}
+  for (const key of Object.keys(basics) as (keyof Basics)[]) {
+    const source = sourceBasics[key]
+    if (source === undefined) continue
+    if (!record(source)) return null
+    if (key === 'photo') {
+      if (source.dataUrl !== undefined && source.dataUrl !== null && typeof source.dataUrl !== 'string') return null
+      if (source.visible !== undefined && typeof source.visible !== 'boolean') return null
+      basics.photo = { dataUrl: source.dataUrl ?? null, visible: source.visible ?? true }
+    } else {
+      if (source.value !== undefined && typeof source.value !== 'string') return null
+      if (source.visible !== undefined && typeof source.visible !== 'boolean') return null
+      basics[key] = { value: source.value ?? '', visible: source.visible ?? true }
+    }
+  }
+  const defaults = defaultLayout(template.id)
+  const layout = record(value.layout) ? value.layout : {}
+  const columnSplit = layout.columnSplit ?? defaults.columnSplit
+  const headerHeight = layout.headerHeight ?? defaults.headerHeight
+  if (typeof columnSplit !== 'number' || !Number.isFinite(columnSplit) ||
+    typeof headerHeight !== 'number' || !Number.isFinite(headerHeight)) return null
+  const ids = new Set<string>()
+  const blocks: Block[] = []
+  for (const source of value.blocks) {
+    if (!record(source) || typeof source.id !== 'string' || !source.id.trim() || ids.has(source.id) ||
+      typeof source.type !== 'string' || !Object.hasOwn(blockLabels, source.type)) return null
+    ids.add(source.id)
+    const type = source.type as BlockType
+    const zone = source.zone === undefined ? template.defaultZones[type] : source.zone
+    if (typeof zone !== 'string' || !template.zones.some((item) => item.id === zone) ||
+      (source.title !== undefined && typeof source.title !== 'string') ||
+      (source.visible !== undefined && typeof source.visible !== 'boolean')) return null
+    const block = createBlock(type, zone as ZoneId)
+    block.id = source.id
+    block.title = source.title ?? block.title
+    block.visible = source.visible ?? true
+    if (block.type === 'summary' || block.type === 'free') block.text = normalizedText(source.text)
+    if ('items' in block) {
+      if (source.items !== undefined && !Array.isArray(source.items)) return null
+      const items: BlockItem[] = []
+      for (const item of source.items ?? []) {
+        if (!record(item) || typeof item.id !== 'string' || !item.id.trim() || ids.has(item.id)) return null
+        ids.add(item.id)
+        const result = emptyItem(type, item.id)
+        for (const [key, defaultValue] of Object.entries(result)) {
+          if (key === 'id') continue
+          if (key === 'description') {
+            result.description = normalizedText(item.description)
+          } else if (item[key] !== undefined) {
+            if (typeof item[key] !== typeof defaultValue) return null
+            Object.assign(result, { [key]: item[key] })
+          }
+        }
+        items.push(result)
+      }
+      Object.assign(block, { items })
+    }
+    blocks.push(block)
+  }
+  const now = new Date().toISOString()
+  const createdAt = value.createdAt ?? now
+  const updatedAt = value.updatedAt ?? createdAt
+  if (typeof createdAt !== 'string' || !Number.isFinite(Date.parse(createdAt)) ||
+    typeof updatedAt !== 'string' || !Number.isFinite(Date.parse(updatedAt))) return null
+  return {
+    schemaVersion: 1, id: value.id, name: value.name, status: (value.status ?? 'en-cours') as CvStatus,
+    templateId: template.id, language: value.language ?? 'fr', createdAt, updatedAt, basics, blocks,
+    layout: { columnSplit: Math.max(20, Math.min(80, columnSplit)), headerHeight: Math.max(12, Math.min(40, headerHeight)) },
   }
 }
 

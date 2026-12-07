@@ -1,271 +1,112 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
-import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core'
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { createExampleCv } from './model/example'
-import { moveItem } from './model/cv'
-import { blockLabels } from './model/labels'
-import { templates } from './model/templates'
-import type { Basics, Block, BlockType, Cv, ZoneId } from './model/types'
-import { cvReducer } from './state/cvReducer'
-import type { CvAction } from './state/cvReducer'
-import { Icon, LibraryItem, PageZone, ZoneSeparator } from './components/Page'
-import { collisionDetection, dropTarget, zoneLabel } from './components/pageUtils'
-import type { IconName } from './components/Page'
-import type { DragSource, DropTarget } from './components/pageUtils'
-import { BasicsForm } from './components/BasicsForm'
-import { EditorPanel } from './components/EditorPanel'
-import { blockHasInvalidPeriod } from './components/dateValidation'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { CvList } from './components/CvList'
+import Editor from './Editor'
+import type { Cv } from './model/types'
+import { getCv, storageUnavailable } from './storage/cvStore'
 import './App.css'
 
-type Panel = 'models' | 'blocks' | 'information' | 'layout' | 'photo'
-const panels: { id: Panel; label: string; icon: IconName }[] = [
-  { id: 'models', label: 'Modèles', icon: 'models' },
-  { id: 'blocks', label: 'Blocs', icon: 'blocks' },
-  { id: 'information', label: 'Informations', icon: 'information' },
-  { id: 'layout', label: 'Mise en page', icon: 'layout' },
-  { id: 'photo', label: 'Photo', icon: 'photo' },
-]
+function routeId(route: string): string | null {
+  const match = /^#\/cv\/([^/]+)$/.exec(route)
+  try { return match ? decodeURIComponent(match[1]) || null : null } catch { return null }
+}
+
+function validRoute(route: string): boolean {
+  return route === '#/' || route === '#' || routeId(route) !== null
+}
+
+function CvLoader({ id, onMissing, setNavigationGuard, unavailable }: {
+  id: string
+  onMissing: (message: string) => void
+  setNavigationGuard: (guard: (() => Promise<boolean>) | null) => void
+  unavailable: boolean
+}) {
+  const [cv, setCv] = useState<Cv | null>(null)
+  useEffect(() => {
+    let active = true
+    getCv(id).then((result) => {
+      if (!active) return
+      if (result) setCv(result)
+      else onMissing('Ce CV est introuvable.')
+    }).catch((error: unknown) => {
+      console.error('Lecture du CV impossible :', error)
+      if (active) onMissing('Impossible de lire ce CV.')
+    })
+    return () => { active = false }
+  }, [id, onMissing])
+  return cv ? <Editor initialCv={cv} setNavigationGuard={setNavigationGuard} unavailable={unavailable} /> :
+    <p className="route-loading">Chargement…</p>
+}
 
 function App() {
-  const [{ cv, selectedBlockId, editingBlockId }, dispatchCv] = useReducer(
-    cvReducer, undefined, () => ({ cv: createExampleCv(), selectedBlockId: null, editingBlockId: null }),
-  )
-  const [panel, setPanel] = useState<Panel>('blocks')
-  const [active, setActive] = useState<DragSource | null>(null)
-  const [target, setTarget] = useState<DropTarget | null>(null)
-  const [draft, setDraft] = useState<Cv | null>(null)
-  const pageRef = useRef<HTMLDivElement>(null)
-  const selectedButtonRef = useRef<HTMLButtonElement>(null)
-  const closeEditorRef = useRef<HTMLButtonElement>(null)
-  const previousEditingRef = useRef<string | null>(null)
-  const template = templates[cv.templateId]
-  const editingBlock = cv.blocks.find((block) => block.id === editingBlockId)
-  const draftBlock = draft?.blocks.find((block) => block.id === editingBlockId)
-  const basicsDirty = Boolean(draft && JSON.stringify(draft.basics) !== JSON.stringify(cv.basics))
-  const blockDirty = Boolean(draftBlock && editingBlock &&
-    JSON.stringify({ ...draftBlock, zone: editingBlock.zone }) !== JSON.stringify(editingBlock))
-  const dirty = panel === 'information' ? basicsDirty : blockDirty || (editingBlock?.type === 'identity' && basicsDirty)
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] },
-    }),
-  )
-
-  function dispatch(action: CvAction) {
-    if (action.type === 'openEditor' && panel === 'information') {
-      if (dirty && !window.confirm('Fermer sans enregistrer ?')) return
-      setPanel('blocks')
-      setDraft(null)
-    }
-    const closesEditor = Boolean(editingBlockId) && (
-      action.type === 'closeEditor' || action.type === 'add' || action.type === 'addAt' ||
-      action.type === 'remove' || action.type === 'duplicate' || action.type === 'toggleOpen' ||
-      (action.type === 'select' && action.blockId !== editingBlockId) ||
-      (action.type === 'openEditor' && action.blockId !== editingBlockId) ||
-      (action.type === 'moveTo' && action.blockId !== editingBlockId) ||
-      (action.type === 'toggleVisibility' && action.blockId === editingBlockId)
-    )
-    if (closesEditor) {
-      if (dirty && !window.confirm('Fermer sans enregistrer ?')) return
-      if (action.type === 'toggleVisibility') dispatchCv({ type: 'closeEditor' })
-      setDraft(null)
-    }
-    if (action.type === 'openEditor') {
-      if (action.blockId === editingBlockId) return
-      const block = cv.blocks.find((item) => item.id === action.blockId)
-      if (!block) throw new Error(`Bloc introuvable : ${action.blockId}`)
-      setDraft(structuredClone(cv))
-    }
-    dispatchCv(action)
-  }
-
-  function saveDraft() {
-    if (!dirty || !draft) return
-    if (draftBlock && blockHasInvalidPeriod(draftBlock)) return
-    if (panel === 'information') {
-      dispatchCv({ type: 'updateBasics', basics: draft.basics })
-      setPanel('blocks')
-    } else if (editingBlock && draftBlock) {
-      dispatchCv({ type: 'update', block: { ...draftBlock, zone: editingBlock.zone } })
-      if (editingBlock.type === 'identity') dispatchCv({ type: 'updateBasics', basics: draft.basics })
-      dispatchCv({ type: 'closeEditor' })
-    } else return
-    setDraft(null)
-  }
-
-  function switchPanel(next: Panel) {
-    if (next === panel) return
-    if ((panel === 'information' || (next === 'information' && editingBlockId)) && dirty &&
-      !window.confirm('Fermer sans enregistrer ?')) return
-    if (panel === 'information') setDraft(null)
-    if (next === 'information') {
-      if (editingBlockId) dispatchCv({ type: 'closeEditor' })
-      setDraft(structuredClone(cv))
-    }
-    setPanel(next)
-  }
-
-  function updateDraft(action: CvAction): string | undefined {
-    if (!draft) throw new Error('Brouillon introuvable.')
-    const updated = cvReducer({ cv: draft, selectedBlockId: null, editingBlockId: null }, action).cv
-    setDraft(updated)
-    if (action.type === 'addItem') {
-      const block = updated.blocks.find((item) => item.id === action.blockId)
-      if (!block || !('items' in block)) throw new Error(`Bloc introuvable : ${action.blockId}`)
-      return block.items.at(-1)?.id
-    }
-  }
-
-  function updateBasics(basics: Partial<Basics>) {
-    updateDraft({ type: 'updateBasics', basics })
-  }
-
-  function reorderItem(itemId: string, toIndex: number) {
-    if (!draft || !draftBlock || !('items' in draftBlock)) throw new Error('Brouillon introuvable.')
-    const from = draftBlock.items.findIndex((item) => item.id === itemId)
-    if (from < 0 || toIndex < 0 || toIndex >= draftBlock.items.length) throw new Error('Position d’élément invalide.')
-    let updated = draft
-    for (let index = from; index !== toIndex; index += from < toIndex ? 1 : -1) {
-      updated = moveItem(updated, draftBlock.id, itemId, from < toIndex ? 'down' : 'up')
-    }
-    setDraft(updated)
-  }
+  const initialRoute = window.location.hash || '#/'
+  const [route, setRoute] = useState(() => validRoute(initialRoute) ? initialRoute : '#/')
+  const [message, setMessage] = useState(() => validRoute(initialRoute) ? '' : 'Ce CV est introuvable.')
+  const [unavailable, setUnavailable] = useState(false)
+  const guard = useRef<(() => Promise<boolean>) | null>(null)
+  const routeRef = useRef(route)
+  const historyIndex = useRef(0)
+  const reverting = useRef(false)
+  const setNavigationGuard = useCallback((value: (() => Promise<boolean>) | null) => { guard.current = value }, [])
+  const onMissing = useCallback((text: string) => {
+    setMessage(text)
+    history.replaceState(history.state, '', '#/')
+    routeRef.current = '#/'
+    setRoute('#/')
+  }, [])
 
   useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || active || event.defaultPrevented) return
-      if (editingBlockId) dispatch({ type: 'closeEditor' })
-      else if (panel === 'information') switchPanel('blocks')
-      else dispatch({ type: 'select', blockId: null })
+    if (!window.location.hash || !validRoute(window.location.hash)) history.replaceState(null, '', '#/')
+    const state = history.state
+    historyIndex.current = typeof state?.vitaeIndex === 'number' ? state.vitaeIndex : 0
+    history.replaceState({ ...state, vitaeIndex: historyIndex.current }, '')
+    async function onRouteChange() {
+      const next = window.location.hash || '#/'
+      if (reverting.current) {
+        reverting.current = false
+        return
+      }
+      const state = history.state
+      const nextIndex = typeof state?.vitaeIndex === 'number' ? state.vitaeIndex : historyIndex.current + 1
+      if (typeof state?.vitaeIndex !== 'number') history.replaceState({ ...state, vitaeIndex: nextIndex }, '')
+      if (next === routeRef.current) {
+        historyIndex.current = nextIndex
+        return
+      }
+      if (guard.current && !(await guard.current())) {
+        const distance = historyIndex.current - nextIndex
+        if (distance) {
+          reverting.current = true
+          history.go(distance)
+        } else history.replaceState({ ...state, vitaeIndex: historyIndex.current }, '', routeRef.current)
+        return
+      }
+      if ((window.location.hash || '#/') !== next) return
+      historyIndex.current = nextIndex
+      if (!validRoute(next)) {
+        onMissing('Ce CV est introuvable.')
+        return
+      }
+      setMessage('')
+      routeRef.current = next
+      setRoute(next)
     }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  })
+    function handleRouteChange() { void onRouteChange() }
+    window.addEventListener('hashchange', handleRouteChange)
+    return () => window.removeEventListener('hashchange', handleRouteChange)
+  }, [onMissing])
 
   useEffect(() => {
-    if (selectedBlockId) selectedButtonRef.current?.focus()
-  }, [selectedBlockId])
+    void storageUnavailable().then(setUnavailable)
+  }, [])
 
-  useEffect(() => {
-    if (editingBlockId) closeEditorRef.current?.focus({ preventScroll: true })
-    else if (previousEditingRef.current && selectedBlockId) selectedButtonRef.current?.focus()
-    previousEditingRef.current = editingBlockId
-  }, [editingBlockId, selectedBlockId])
+  const id = routeId(route)
 
-  function handleDragStart(event: DragStartEvent) {
-    setActive(event.active.data.current as DragSource)
-    setTarget(null)
-  }
-
-  function handleDragMove(event: DragMoveEvent) {
-    setTarget(dropTarget(event, cv))
-  }
-
-  function handleDragEnd(event: DragEndEvent) {
-    const destination = dropTarget(event, cv)
-    const source = event.active.data.current as DragSource | undefined
-    if (destination && source) {
-      if (source.kind === 'library') dispatch({ type: 'addAt', blockType: source.blockType, ...destination })
-      else dispatch({ type: 'moveTo', blockId: source.blockId, ...destination })
-    }
-    setActive(null)
-    setTarget(null)
-  }
-
-  return (
-    <DndContext sensors={sensors} collisionDetection={collisionDetection} onDragStart={handleDragStart}
-      onDragMove={handleDragMove} onDragOver={handleDragMove} onDragEnd={handleDragEnd}
-      onDragCancel={() => { setActive(null); setTarget(null) }}
-      accessibility={{
-        screenReaderInstructions: { draggable: 'Appuie sur Espace pour commencer à déplacer. Utilise les flèches pour choisir une position, Espace pour déposer ou Échap pour annuler. Entrée ajoute un bloc de la bibliothèque.' },
-        announcements: {
-          onDragStart: ({ active: item }) => `Déplacement de ${(item.data.current as DragSource | undefined)?.title ?? 'bloc'} commencé.`,
-          onDragOver: ({ over }) => over ? `Au-dessus de ${zoneLabel(cv, over.data.current?.zone as ZoneId)}.` : 'En dehors des zones du CV.',
-          onDragEnd: ({ over }) => over ? 'Bloc déposé dans le CV.' : 'Déplacement annulé : aucune zone sélectionnée.',
-          onDragCancel: () => 'Déplacement annulé.',
-        },
-      }}>
-      <div className="app">
-        <header className="app-header">
-          <div className="brand"><strong>Vitae Libre</strong><span>{cv.name}</span></div>
-          <div className="header-actions">
-            <span className="unsaved">Modifications non enregistrées (sauvegarde à venir)</span>
-            <span className="future-action"><button type="button" disabled>Importer</button><small>Phase 2</small></span>
-            <span className="future-action"><button type="button" disabled>Exporter</button><small>Phase 2</small></span>
-          </div>
-        </header>
-        <div className="workspace">
-          <nav className="toolbar" aria-label="Outils de l’éditeur">
-            {panels.map((item) => (
-              <button key={item.id} type="button" className={`toolbar-button${panel === item.id ? ' active' : ''}`}
-                aria-current={panel === item.id ? 'page' : undefined} onClick={() => switchPanel(item.id)}>
-                <Icon name={item.icon} /><span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-          <section className="editor-panel" aria-label={panel === 'blocks' ? 'Bibliothèque de blocs' : panels.find((item) => item.id === panel)?.label}>
-            {panel === 'blocks' ? (
-              <div className="library">
-                <h1>Bibliothèque de blocs</h1>
-                <p>Glisse un bloc dans une zone de la page. Tu peux aussi cliquer pour l'ajouter à sa place habituelle.</p>
-                <div className="library-list">
-                  {(Object.keys(blockLabels) as BlockType[]).map((type) => <LibraryItem key={type} type={type} dispatch={dispatch} />)}
-                </div>
-              </div>
-            ) : panel === 'information' && draft ? (
-              <form className="information-form" onSubmit={(event) => { event.preventDefault(); saveDraft() }} onKeyDown={(event) => {
-                if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-                  event.preventDefault()
-                  saveDraft()
-                }
-              }}>
-                <h1>Informations personnelles</h1>
-                <BasicsForm basics={draft.basics} onChange={updateBasics} />
-                <div className="editing-footer">
-                  <button type="button" className="cancel-editor" onClick={() => switchPanel('blocks')}>Annuler</button>
-                  <button type="submit" className="save-editor" disabled={!dirty}>Enregistrer</button>
-                </div>
-              </form>
-            ) : (
-              <div className="coming-soon">
-                <h1>{panels.find((item) => item.id === panel)?.label}</h1>
-                <p>Arrive bientôt · Phase 2</p>
-              </div>
-            )}
-          </section>
-          <main className="preview-area">
-            <div className="preview-container">
-              <p className="preview-heading">Aperçu A4 · modèle {template.name}</p>
-              <div className={`page page-${cv.templateId}`} ref={pageRef} lang="fr"
-                style={{
-                  gridTemplateColumns: cv.templateId === 'une-colonne' ? '100%' : `${cv.layout.columnSplit}% ${100 - cv.layout.columnSplit}%`,
-                  gridTemplateRows: cv.templateId === 'une-colonne' || cv.templateId === 'bandeau-deux-colonnes'
-                    ? `${cv.layout.headerHeight}% ${100 - cv.layout.headerHeight}%` : 'minmax(0, 1fr)',
-                }}
-                onClick={(event) => {
-                  if (event.target instanceof Element && !event.target.closest('button, a, [role="separator"]')) dispatch({ type: 'select', blockId: null })
-                }}>
-                {template.zones.map((zone) => <PageZone key={zone.id} zone={zone.id} cv={cv} selectedBlockId={selectedBlockId} selectedButtonRef={selectedButtonRef} pageRef={pageRef} editing={!!editingBlock} active={active} target={target} dispatch={dispatch} />)}
-                {cv.templateId !== 'une-colonne' && <ZoneSeparator axis="columnSplit" cv={cv} pageRef={pageRef} dispatch={dispatch} />}
-                {(cv.templateId === 'une-colonne' || cv.templateId === 'bandeau-deux-colonnes') && <ZoneSeparator axis="headerHeight" cv={cv} pageRef={pageRef} dispatch={dispatch} />}
-              </div>
-            </div>
-          </main>
-          {editingBlock && draftBlock && draft && <EditorPanel key={editingBlock.id} block={draftBlock} basics={draft.basics}
-            zone={zoneLabel(cv, editingBlock.zone)} dirty={Boolean(dirty)} closeRef={closeEditorRef}
-            onClose={() => dispatch({ type: 'closeEditor' })} onSave={saveDraft}
-            onBlockChange={(block: Block) => updateDraft({ type: 'update', block })}
-            onBasicsChange={updateBasics} onItemAction={updateDraft} onReorder={reorderItem} />}
-        </div>
-      </div>
-      <DragOverlay dropAnimation={null}>
-        {active && <div className="drag-overlay">{active.title}</div>}
-      </DragOverlay>
-    </DndContext>
-  )
+  return <>
+    {unavailable && <div role="alert" className="storage-warning">La sauvegarde n'est pas disponible dans ce mode de navigation. Tes modifications seront perdues à la fermeture.</div>}
+    {route === '#/' || route === '#' ? <CvList message={message} /> :
+      id ? <CvLoader key={id} id={id} onMissing={onMissing} setNavigationGuard={setNavigationGuard} unavailable={unavailable} /> :
+        <p className="route-loading">Chargement…</p>}
+  </>
 }
 
 export default App

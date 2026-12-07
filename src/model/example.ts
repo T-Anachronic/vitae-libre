@@ -1,9 +1,9 @@
 import { createBlock, createEmptyCv } from './cv'
 import { richTextFromPlain } from './richText'
-import type { Cv } from './types'
+import type { Cv, CvLanguage } from './types'
 
-export function createExampleCv(): Cv {
-  const cv = createEmptyCv('CV de Camille Exemple')
+export function createExampleCv(language: CvLanguage): Cv {
+  const cv = createEmptyCv('CV de Camille Exemple', 'lateral-gauche', language)
   cv.basics.name.value = 'Camille Exemple'
   cv.basics.label.value = 'Chargée de projet numérique'
   cv.basics.location.value = 'Lyon'

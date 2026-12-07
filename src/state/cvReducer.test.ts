@@ -4,7 +4,7 @@ import { cvReducer } from './cvReducer'
 import type { CvState } from './cvReducer'
 
 function initialState(): CvState {
-  return { cv: createExampleCv(), selectedBlockId: null, editingBlockId: null }
+  return { cv: createExampleCv('fr'), selectedBlockId: null, editingBlockId: null }
 }
 
 describe('Gestion de l’éditeur', () => {

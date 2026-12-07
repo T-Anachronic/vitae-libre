@@ -12,7 +12,7 @@ import type { Block, BlockType, Cv, ZoneId } from './types'
 afterEach(() => vi.useRealTimers())
 
 function withExperience(): Cv {
-  const cv = createEmptyCv('Mon CV')
+  const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
   const experience = createBlock('experience', 'main')
   if (experience.type !== 'experience') throw new Error('Type de bloc incorrect')
   experience.items.push({
@@ -94,7 +94,7 @@ describe('Modèle de CV', () => {
   it('modifie les informations personnelles sans partager les données fournies', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
-    const cv = createEmptyCv('CV')
+    const cv = createEmptyCv('CV', 'lateral-gauche', 'fr')
     const basics = { name: { value: 'Camille', visible: false }, photo: { dataUrl: 'data:image/png;base64,abc', visible: true } }
     vi.setSystemTime(new Date('2026-01-02T00:00:00.000Z'))
     const result = updateBasics(cv, basics)
@@ -107,7 +107,7 @@ describe('Modèle de CV', () => {
   })
 
   it('crée un CV vide avec les blocs, champs et dates attendus', () => {
-    const cv = createEmptyCv('Mon CV')
+    const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
     expect(cv).toMatchObject({
       schemaVersion: 1, name: 'Mon CV', status: 'en-cours', templateId: 'lateral-gauche',
       basics: { name: { value: '', visible: true }, photo: { dataUrl: null, visible: true } },
@@ -115,7 +115,7 @@ describe('Modèle de CV', () => {
     })
     expect(new Date(cv.createdAt).toISOString()).toBe(cv.createdAt)
     expect(cv.updatedAt).toBe(cv.createdAt)
-    expect(cv.id).not.toBe(createEmptyCv('Autre').id)
+    expect(cv.id).not.toBe(createEmptyCv('Autre', 'lateral-gauche', 'fr').id)
   })
 
   it('crée chaque type de bloc avec ses données et son titre', () => {
@@ -130,7 +130,7 @@ describe('Modèle de CV', () => {
   })
 
   it('ajoute un bloc dans sa zone par défaut ou dans la zone demandée', () => {
-    const cv = createEmptyCv('Mon CV')
+    const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
     expect(addBlock(cv, 'skills').blocks.at(-1)).toMatchObject({ type: 'skills', zone: 'side' })
     expect(addBlock(cv, 'skills', 'main').blocks.at(-1)).toMatchObject({ type: 'skills', zone: 'main' })
     expect(cv.blocks).toHaveLength(2)
@@ -178,7 +178,7 @@ describe('Modèle de CV', () => {
   })
 
   it('déplace un bloc uniquement parmi les blocs de sa zone', () => {
-    const cv = createEmptyCv('Mon CV')
+    const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
     const first = createBlock('skills', 'side')
     const other = createBlock('free', 'main')
     const second = createBlock('languages', 'side')
@@ -191,7 +191,7 @@ describe('Modèle de CV', () => {
   })
 
   it('déplace un bloc à la position demandée dans une zone, y compris sa zone actuelle', () => {
-    const cv = createEmptyCv('Mon CV')
+    const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
     const first = createBlock('skills', 'side')
     const second = createBlock('languages', 'side')
     cv.blocks.push(first, second)
@@ -233,14 +233,14 @@ describe('Modèle de CV', () => {
     expect(defaultLayout('lateral-droite')).toEqual({ columnSplit: 66, headerHeight: 25 })
     expect(defaultLayout('bandeau-deux-colonnes')).toEqual({ columnSplit: 50, headerHeight: 25 })
     expect(defaultLayout('une-colonne')).toEqual({ columnSplit: 50, headerHeight: 25 })
-    expect(createEmptyCv('CV').layout).toEqual(defaultLayout('lateral-gauche'))
-    expect(createExampleCv().layout).toEqual(defaultLayout('lateral-gauche'))
+    expect(createEmptyCv('CV', 'lateral-gauche', 'fr').layout).toEqual(defaultLayout('lateral-gauche'))
+    expect(createExampleCv('fr').layout).toEqual(defaultLayout('lateral-gauche'))
   })
 
   it('borne les valeurs de mise en page sans modifier le CV', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
-    const cv = createEmptyCv('CV')
+    const cv = createEmptyCv('CV', 'lateral-gauche', 'fr')
     vi.setSystemTime(new Date('2026-01-02T00:00:00.000Z'))
     expect(setLayout(cv, { columnSplit: -5, headerHeight: 100 })).toMatchObject({
       layout: { columnSplit: 20, headerHeight: 40 }, updatedAt: '2026-01-02T00:00:00.000Z',
@@ -252,20 +252,20 @@ describe('Modèle de CV', () => {
   })
 
   it('réinitialise la mise en page lors du changement de modèle', () => {
-    const cv = setLayout(createEmptyCv('CV'), { columnSplit: 70, headerHeight: 32 })
+    const cv = setLayout(createEmptyCv('CV', 'lateral-gauche', 'fr'), { columnSplit: 70, headerHeight: 32 })
     expect(setTemplate(cv, 'lateral-droite').layout).toEqual(defaultLayout('lateral-droite'))
     expect(setTemplate(cv, 'bandeau-deux-colonnes').layout).toEqual(defaultLayout('bandeau-deux-colonnes'))
     expect(cv.layout).toEqual({ columnSplit: 70, headerHeight: 32 })
   })
 
   it('change le statut', () => {
-    const cv = createEmptyCv('Mon CV')
+    const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
     expect(setStatus(cv, 'termine').status).toBe('termine')
     expect(cv.status).toBe('en-cours')
   })
 
   it('renomme le CV', () => {
-    const cv = createEmptyCv('Mon CV')
+    const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
     expect(renameCv(cv, 'Nouveau nom').name).toBe('Nouveau nom')
     expect(cv.name).toBe('Mon CV')
   })
@@ -315,7 +315,7 @@ describe('Modèles et exemple', () => {
   })
 
   it('crée un exemple fictif avec des blocs remplis', () => {
-    const cv = createExampleCv()
+    const cv = createExampleCv('fr')
     expect(cv.basics).toMatchObject({
       name: { value: 'Camille Exemple' }, label: { value: 'Chargée de projet numérique' },
       location: { value: 'Lyon' }, email: { value: 'camille@exemple.fr' },
