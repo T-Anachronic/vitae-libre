@@ -1,6 +1,8 @@
 import { blockLabels } from './labels'
 import { templates } from './templates'
-import type { Basics, Block, BlockType, Cv, CvLayout, CvStatus, TemplateId, VisibleField, ZoneId } from './types'
+import type { Basics, Block, BlockType, Cv, CvLayout, CvStatus, EducationItem, ExperienceItem, ReferenceItem, SimpleItem, TemplateId, VisibleField, ZoneId } from './types'
+
+export type BlockItem = ExperienceItem | EducationItem | SimpleItem | ReferenceItem
 
 export function defaultLayout(templateId: TemplateId): CvLayout {
   const columnSplit: Record<TemplateId, number> = {
@@ -33,6 +35,92 @@ function findBlockIndex(cv: Cv, blockId: string): number {
   const index = cv.blocks.findIndex((block) => block.id === blockId)
   if (index === -1) throw new Error(`Bloc introuvable : ${blockId}`)
   return index
+}
+
+function emptyItem(type: BlockType, id: string): BlockItem {
+  switch (type) {
+    case 'experience':
+    case 'volunteer':
+      return { id, position: '', organization: '', location: '', startDate: '', endDate: '', current: false, description: '' }
+    case 'education':
+    case 'certificates':
+      return { id, degree: '', institution: '', location: '', startDate: '', endDate: '', description: '' }
+    case 'skills':
+    case 'computerSkills':
+    case 'softSkills':
+    case 'languages':
+    case 'awards':
+    case 'interests':
+      return { id, name: '', level: '', description: '' }
+    case 'references':
+      return { id, name: '', role: '', contact: '', description: '' }
+    case 'identity':
+    case 'summary':
+    case 'free':
+      throw new Error(`Type de bloc incompatible avec des éléments : ${type}`)
+  }
+}
+
+export function createItem(blockType: BlockType): BlockItem {
+  return emptyItem(blockType, crypto.randomUUID())
+}
+
+function findItems(cv: Cv, blockId: string): { block: Block; items: BlockItem[] } {
+  const block = cv.blocks[findBlockIndex(cv, blockId)]
+  if (!('items' in block)) throw new Error(`Type de bloc incompatible avec des éléments : ${block.type}`)
+  return { block, items: block.items }
+}
+
+function findItemIndex(items: BlockItem[], itemId: string): number {
+  const index = items.findIndex((item) => item.id === itemId)
+  if (index === -1) throw new Error(`Élément introuvable : ${itemId}`)
+  return index
+}
+
+export function addItem(cv: Cv, blockId: string): Cv {
+  const { block } = findItems(cv, blockId)
+  const result = copyCv(cv)
+  findItems(result, blockId).items.push(createItem(block.type))
+  return result
+}
+
+export function updateItem(cv: Cv, blockId: string, item: BlockItem): Cv {
+  const { block, items } = findItems(cv, blockId)
+  const index = findItemIndex(items, item.id)
+  const expected = emptyItem(block.type, '')
+  const keys = Object.keys(expected) as (keyof BlockItem)[]
+  if (Object.keys(item).length !== keys.length || keys.some((key) => typeof item[key] !== typeof expected[key])) {
+    throw new Error(`Élément incompatible avec le type de bloc : ${block.type}`)
+  }
+  const result = copyCv(cv)
+  findItems(result, blockId).items[index] = structuredClone(item)
+  return result
+}
+
+export function removeItem(cv: Cv, blockId: string, itemId: string): Cv {
+  const { items } = findItems(cv, blockId)
+  const index = findItemIndex(items, itemId)
+  const result = copyCv(cv)
+  findItems(result, blockId).items.splice(index, 1)
+  return result
+}
+
+export function moveItem(cv: Cv, blockId: string, itemId: string, direction: 'up' | 'down'): Cv {
+  const { items } = findItems(cv, blockId)
+  const index = findItemIndex(items, itemId)
+  const result = copyCv(cv)
+  const resultItems = findItems(result, blockId).items
+  const target = index + (direction === 'up' ? -1 : 1)
+  if (target >= 0 && target < resultItems.length) {
+    ;[resultItems[index], resultItems[target]] = [resultItems[target], resultItems[index]]
+  }
+  return result
+}
+
+export function updateBasics(cv: Cv, partialBasics: Partial<Basics>): Cv {
+  const result = copyCv(cv)
+  result.basics = { ...result.basics, ...structuredClone(partialBasics) }
+  return result
 }
 
 export function createBlock(type: BlockType, zone: ZoneId): Block {

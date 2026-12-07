@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  addBlock, createBlock, createEmptyCv, duplicateBlock, duplicateCv, moveBlock,
-  moveBlockToZone, removeBlock, renameCv, setStatus, setTemplate, updateBlock, defaultLayout, setLayout,
+  addBlock, addItem, createBlock, createEmptyCv, createItem, duplicateBlock, duplicateCv, moveBlock, moveItem,
+  moveBlockToZone, removeBlock, removeItem, renameCv, setStatus, setTemplate, updateBasics, updateBlock, updateItem, defaultLayout, setLayout,
 } from './cv'
 import { blockLabels } from './labels'
 import { templates } from './templates'
@@ -23,6 +23,86 @@ function withExperience(): Cv {
 }
 
 describe('Modèle de CV', () => {
+  it('crée un élément vide adapté à chaque bloc de liste', () => {
+    const groups: [BlockType[], object][] = [
+      [['experience', 'volunteer'], { position: '', organization: '', location: '', startDate: '', endDate: '', current: false, description: '' }],
+      [['education', 'certificates'], { degree: '', institution: '', location: '', startDate: '', endDate: '', description: '' }],
+      [['skills', 'computerSkills', 'softSkills', 'languages', 'awards', 'interests'], { name: '', level: '', description: '' }],
+      [['references'], { name: '', role: '', contact: '', description: '' }],
+    ]
+    for (const [types, fields] of groups) {
+      for (const type of types) {
+        const item = createItem(type)
+        expect(item).toEqual({ id: expect.any(String), ...fields })
+        expect(item.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
+        expect(item.id).not.toBe(createItem(type).id)
+      }
+    }
+    for (const type of ['identity', 'summary', 'free'] as BlockType[]) {
+      expect(() => createItem(type)).toThrow('Type de bloc incompatible')
+    }
+  })
+
+  it('ajoute, modifie, déplace et supprime des éléments sans modifier le CV initial', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+    const cv = withExperience()
+    const before = structuredClone(cv)
+    const blockId = cv.blocks[2].id
+    vi.setSystemTime(new Date('2026-01-02T00:00:00.000Z'))
+    const added = addItem(cv, blockId)
+    const block = added.blocks[2]
+    if (block.type !== 'experience') throw new Error('Type de bloc incorrect')
+    const item = { ...block.items[1], position: 'Nouveau poste' }
+    const updated = updateItem(added, blockId, item)
+    item.position = 'Modifié après coup'
+    expect(updated.blocks[2]).toMatchObject({ items: [{ id: 'element-1' }, { position: 'Nouveau poste' }] })
+    const moved = moveItem(updated, blockId, item.id, 'up')
+    expect(moved.blocks[2]).toMatchObject({ items: [{ id: item.id }, { id: 'element-1' }] })
+    expect(moveItem(moved, blockId, item.id, 'up').blocks).toEqual(moved.blocks)
+    expect(moveItem(moved, blockId, 'element-1', 'down').blocks).toEqual(moved.blocks)
+    expect(moveItem(moved, blockId, item.id, 'down').blocks).toEqual(updated.blocks)
+    const removed = removeItem(moved, blockId, item.id)
+    expect(removed.blocks[2]).toMatchObject({ items: [{ id: 'element-1' }] })
+    for (const result of [added, updated, moved, removed]) expect(result.updatedAt).toBe('2026-01-02T00:00:00.000Z')
+    expect(cv).toEqual(before)
+  })
+
+  it('signale les blocs et éléments absents ou incompatibles', () => {
+    const cv = withExperience()
+    const blockId = cv.blocks[2].id
+    const itemId = 'element-1'
+    const incompatible = { ...createItem('skills'), id: itemId }
+    expect(() => updateItem(cv, blockId, incompatible)).toThrow('Élément incompatible')
+    expect(() => addItem(cv, 'absent')).toThrow('Bloc introuvable')
+    for (const operation of [
+      () => addItem(cv, cv.blocks[0].id),
+      () => updateItem(cv, cv.blocks[1].id, incompatible),
+      () => removeItem(cv, cv.blocks[0].id, itemId),
+      () => moveItem(cv, cv.blocks[1].id, itemId, 'up'),
+    ]) expect(operation).toThrow('Type de bloc incompatible')
+    for (const operation of [
+      () => updateItem(cv, blockId, { ...incompatible, id: 'absent' }),
+      () => removeItem(cv, blockId, 'absent'),
+      () => moveItem(cv, blockId, 'absent', 'down'),
+    ]) expect(operation).toThrow('Élément introuvable')
+  })
+
+  it('modifie les informations personnelles sans partager les données fournies', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+    const cv = createEmptyCv('CV')
+    const basics = { name: { value: 'Camille', visible: false }, photo: { dataUrl: 'data:image/png;base64,abc', visible: true } }
+    vi.setSystemTime(new Date('2026-01-02T00:00:00.000Z'))
+    const result = updateBasics(cv, basics)
+    basics.name.value = 'Autre'
+    expect(result.basics.name).toEqual({ value: 'Camille', visible: false })
+    expect(result.basics.photo.dataUrl).toBe('data:image/png;base64,abc')
+    expect(result.basics.email).toEqual(cv.basics.email)
+    expect(result.updatedAt).toBe('2026-01-02T00:00:00.000Z')
+    expect(cv.basics.name.value).toBe('')
+  })
+
   it('crée un CV vide avec les blocs, champs et dates attendus', () => {
     const cv = createEmptyCv('Mon CV')
     expect(cv).toMatchObject({

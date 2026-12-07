@@ -1,5 +1,6 @@
-import { addBlock, duplicateBlock, moveBlock, moveBlockToZone, removeBlock, setLayout, updateBlock } from '../model/cv'
-import type { Block, BlockType, Cv, CvLayout, ZoneId } from '../model/types'
+import { addBlock, addItem, duplicateBlock, moveBlock, moveBlockToZone, moveItem, removeBlock, removeItem, setLayout, updateBasics, updateBlock, updateItem } from '../model/cv'
+import type { BlockItem } from '../model/cv'
+import type { Basics, Block, BlockType, Cv, CvLayout, ZoneId } from '../model/types'
 
 export type CvState = {
   cv: Cv
@@ -20,6 +21,11 @@ export type CvAction =
   | { type: 'openEditor'; blockId: string }
   | { type: 'closeEditor' }
   | { type: 'update'; block: Block }
+  | { type: 'addItem'; blockId: string }
+  | { type: 'updateItem'; blockId: string; item: BlockItem }
+  | { type: 'removeItem'; blockId: string; itemId: string }
+  | { type: 'moveItem'; blockId: string; itemId: string; direction: 'up' | 'down' }
+  | { type: 'updateBasics'; basics: Partial<Basics> }
   | { type: 'setLayout'; layout: Partial<CvLayout> }
 
 export function cvReducer(state: CvState, action: CvAction): CvState {
@@ -69,6 +75,16 @@ export function cvReducer(state: CvState, action: CvAction): CvState {
       return { ...state, editingBlockId: null }
     case 'update':
       return { ...state, cv: updateBlock(state.cv, action.block) }
+    case 'addItem':
+      return { ...state, cv: addItem(state.cv, action.blockId) }
+    case 'updateItem':
+      return { ...state, cv: updateItem(state.cv, action.blockId, action.item) }
+    case 'removeItem':
+      return { ...state, cv: removeItem(state.cv, action.blockId, action.itemId) }
+    case 'moveItem':
+      return { ...state, cv: moveItem(state.cv, action.blockId, action.itemId, action.direction) }
+    case 'updateBasics':
+      return { ...state, cv: updateBasics(state.cv, action.basics) }
     case 'setLayout':
       return { ...state, cv: setLayout(state.cv, action.layout) }
   }

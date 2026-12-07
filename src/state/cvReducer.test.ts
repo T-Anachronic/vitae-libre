@@ -8,6 +8,41 @@ function initialState(): CvState {
 }
 
 describe('Gestion de l’éditeur', () => {
+  it('gère les éléments sans fermer le panneau ni changer la sélection', () => {
+    const state = initialState()
+    const block = state.cv.blocks.find((candidate) => candidate.type === 'experience')
+    if (!block || block.type !== 'experience') throw new Error('Bloc expérience introuvable')
+    const opened = cvReducer(state, { type: 'openEditor', blockId: block.id })
+    const added = cvReducer(opened, { type: 'addItem', blockId: block.id })
+    const addedBlock = added.cv.blocks.find((candidate) => candidate.id === block.id)
+    if (!addedBlock || addedBlock.type !== 'experience') throw new Error('Bloc expérience introuvable')
+    const item = { ...addedBlock.items[addedBlock.items.length - 1], position: 'Poste ajouté' }
+    const updated = cvReducer(added, { type: 'updateItem', blockId: block.id, item })
+    const moved = cvReducer(updated, { type: 'moveItem', blockId: block.id, itemId: item.id, direction: 'up' })
+    const movedBlock = moved.cv.blocks.find((candidate) => candidate.id === block.id)
+    if (!movedBlock || movedBlock.type !== 'experience') throw new Error('Bloc expérience introuvable')
+    expect(movedBlock.items.at(-2)).toMatchObject({ id: item.id, position: 'Poste ajouté' })
+    const removed = cvReducer(moved, { type: 'removeItem', blockId: block.id, itemId: item.id })
+    expect(removed.cv.blocks.find((candidate) => candidate.id === block.id)).toMatchObject({ items: block.items })
+    for (const result of [added, updated, moved, removed]) {
+      expect(result.selectedBlockId).toBe(block.id)
+      expect(result.editingBlockId).toBe(block.id)
+    }
+    expect(state.cv.blocks.find((candidate) => candidate.id === block.id)).toEqual(block)
+    expect(() => cvReducer(opened, { type: 'removeItem', blockId: block.id, itemId: 'absent' })).toThrow('Élément introuvable')
+  })
+
+  it('modifie les informations personnelles en conservant la sélection et le panneau', () => {
+    const state = initialState()
+    const opened = cvReducer(state, { type: 'openEditor', blockId: state.cv.blocks[0].id })
+    const result = cvReducer(opened, { type: 'updateBasics', basics: { name: { value: 'Alex', visible: false } } })
+    expect(result.cv.basics.name).toEqual({ value: 'Alex', visible: false })
+    expect(result.cv.basics.email).toEqual(state.cv.basics.email)
+    expect(result.editingBlockId).toBe(opened.editingBlockId)
+    expect(result.selectedBlockId).toBe(opened.selectedBlockId)
+    expect(state.cv.basics.name.value).not.toBe('Alex')
+  })
+
   it('ajoute et sélectionne un bloc dans sa zone par défaut ou une zone demandée', () => {
     const state = initialState()
     const result = cvReducer(state, { type: 'add', blockType: 'languages' })
