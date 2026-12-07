@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createEmptyCv, duplicateCv, renameCv, setStatus } from '../model/cv'
+import { createEmptyCv, duplicateCv, duplicateCvInLanguage, renameCv, setStatus } from '../model/cv'
 import { createExampleCv } from '../model/example'
 import { templates } from '../model/templates'
 import type { Cv, CvLanguage, CvStatus, TemplateId } from '../model/types'
@@ -69,10 +69,15 @@ function CvRow({ cv, change }: { cv: Cv; change: (operation: () => Promise<void>
     <td><TemplateThumbnail templateId={cv.templateId} /></td>
     <td><a href={`#/cv/${encodeURIComponent(cv.id)}`}>{cv.name}</a></td>
     <td><span className={`status-dot status-${cv.status}`} />{statuses[cv.status]}</td>
-    <td>{templates[cv.templateId].name}</td><td>{cv.language.toUpperCase()}</td><td>{formatCvDate(cv.updatedAt)}</td>
+    <td>{templates[cv.templateId].name}</td><td>{cv.language === 'fr' ? 'Français' : 'English'}</td><td>{formatCvDate(cv.updatedAt)}</td>
     <td><div className="row-actions">
       <a href={`#/cv/${encodeURIComponent(cv.id)}`}>Ouvrir</a>
       <button type="button" onClick={() => change(() => saveCv(duplicateCv(cv)))}>Dupliquer</button>
+      <button type="button" onClick={() => change(async () => {
+        const copy = duplicateCvInLanguage(cv, cv.language === 'fr' ? 'en' : 'fr')
+        await saveCv(copy)
+        window.location.hash = `#/cv/${encodeURIComponent(copy.id)}`
+      })}>Version {cv.language === 'fr' ? 'anglaise' : 'française'}</button>
       <button type="button" onClick={rename}>Renommer</button>
       <label><span className="visually-hidden">Changer l'état de {cv.name}</span>
         <select value={cv.status} onChange={(event) => change(() => saveCv(setStatus(cv, event.target.value as CvStatus)))}>

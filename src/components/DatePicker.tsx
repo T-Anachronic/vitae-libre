@@ -2,7 +2,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { formatBirthDate, isValidIsoDate } from '../model/dates'
-import type { CvLanguage } from '../model/types'
 
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
@@ -12,8 +11,8 @@ function isoDate(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
-export function DatePicker({ label, value, language, onChange }: {
-  label: string; value: string; language: CvLanguage; onChange: (value: string) => void
+export function DatePicker({ label, value, onChange }: {
+  label: string; value: string; onChange: (value: string) => void
 }) {
   const [today] = useState(() => new Date())
   const maxYear = today.getFullYear()
@@ -28,12 +27,9 @@ export function DatePicker({ label, value, language, onChange }: {
   const focusGrid = useRef(false)
   const [position, setPosition] = useState({ left: 0, top: 0 })
   const id = useId()
-  const locale = language === 'fr' ? 'fr-FR' : 'en-GB'
-  const words = language === 'fr'
-    ? { choose: 'Choisir une date', dialog: 'Choisir une date', month: 'Mois', year: 'Année',
-      previous: 'Mois précédent', next: 'Mois suivant', clear: 'Effacer', close: 'Fermer' }
-    : { choose: 'Choose a date', dialog: 'Choose a date', month: 'Month', year: 'Year',
-      previous: 'Previous month', next: 'Next month', clear: 'Clear', close: 'Close' }
+  const locale = 'fr-FR'
+  const words = { choose: 'Choisir une date', dialog: 'Choisir une date', month: 'Mois', year: 'Année',
+    previous: 'Mois précédent', next: 'Mois suivant', clear: 'Effacer', close: 'Fermer' }
 
   function close() {
     setOpen(false)
@@ -127,9 +123,9 @@ export function DatePicker({ label, value, language, onChange }: {
     <span className="month-label" id={id}>{label}</span>
     <button type="button" ref={trigger} className={`month-trigger${isValidIsoDate(value) ? '' : ' empty'}`}
       aria-labelledby={`${id} ${id}-value`} aria-haspopup="dialog" aria-expanded={open} onClick={() => open ? close() : show()}>
-      <span id={`${id}-value`}>{isValidIsoDate(value) ? formatBirthDate(value, language) : words.choose}</span>
+      <span id={`${id}-value`}>{isValidIsoDate(value) ? formatBirthDate(value, 'fr') : words.choose}</span>
     </button>
-    {open && createPortal(<div ref={popup} className="date-dialog" role="dialog" aria-label={words.dialog} lang={language}
+    {open && createPortal(<div ref={popup} className="date-dialog" role="dialog" aria-label={words.dialog} lang="fr"
       style={{ left: position.left, top: position.top }} onKeyDown={(event) => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
     }}>

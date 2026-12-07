@@ -1,4 +1,4 @@
-import type { BlockType } from './types'
+import type { BlockType, CvLanguage } from './types'
 
 export const blockLabels: Record<BlockType, { title: string; description: string }> = {
   identity: { title: 'Identité', description: 'Nom, contact, liens' },
@@ -15,4 +15,34 @@ export const blockLabels: Record<BlockType, { title: string; description: string
   references: { title: 'Références', description: 'Personnes à contacter, avec leur accord' },
   interests: { title: "Centres d'intérêt", description: 'Loisirs, passions' },
   free: { title: 'Bloc libre', description: 'Un titre et un texte, pour tout le reste' },
+}
+
+export const cvBlockTitles: Record<CvLanguage, Record<BlockType, string>> = {
+  fr: {
+    identity: blockLabels.identity.title, summary: blockLabels.summary.title, experience: blockLabels.experience.title,
+    volunteer: blockLabels.volunteer.title, education: blockLabels.education.title, certificates: blockLabels.certificates.title,
+    skills: blockLabels.skills.title, computerSkills: blockLabels.computerSkills.title, softSkills: blockLabels.softSkills.title,
+    languages: blockLabels.languages.title, awards: blockLabels.awards.title, references: blockLabels.references.title,
+    interests: blockLabels.interests.title, free: blockLabels.free.title,
+  },
+  en: {
+    identity: 'Identity', summary: 'Profile', experience: 'Work Experience', volunteer: 'Volunteer Experience',
+    education: 'Education', certificates: 'Certifications', skills: 'Skills', computerSkills: 'Technical Skills',
+    softSkills: 'Soft Skills', languages: 'Languages', awards: 'Achievements', references: 'References',
+    interests: 'Interests', free: 'Additional Information',
+  },
+}
+
+export function defaultBlockTitle(type: BlockType, language: CvLanguage): string {
+  return cvBlockTitles[language][type]
+}
+
+export function levelSuggestions(type: BlockType, language: CvLanguage): string[] {
+  if (type === 'languages') return language === 'fr'
+    ? ['Langue maternelle', 'Bilingue', 'Courant (C1)', 'Avancé (B2)', 'Intermédiaire (B1)', 'Notions (A2)']
+    : ['Native', 'Bilingual', 'Fluent (C1)', 'Advanced (B2)', 'Intermediate (B1)', 'Basic (A2)']
+  if (type === 'skills' || type === 'computerSkills') return language === 'fr'
+    ? ['Expert', 'Confirmé', 'Intermédiaire', 'Débutant']
+    : ['Expert', 'Advanced', 'Intermediate', 'Beginner']
+  return []
 }

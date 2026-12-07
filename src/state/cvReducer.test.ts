@@ -9,6 +9,18 @@ function initialState(): CvState {
 }
 
 describe('Gestion de l’éditeur', () => {
+  it('change la langue sans fermer le panneau et utilise la nouvelle langue pour les blocs ajoutés', () => {
+    const state = initialState()
+    const opened = cvReducer(state, { type: 'openEditor', blockId: state.cv.blocks[1].id })
+    const result = cvReducer(opened, { type: 'setLanguage', language: 'en' })
+    expect(result.cv.language).toBe('en')
+    expect(result.cv.blocks[1].title).toBe('Profile')
+    expect(result.editingBlockId).toBe(opened.editingBlockId)
+    expect(result.selectedBlockId).toBe(opened.selectedBlockId)
+    expect(cvReducer(result, { type: 'addAt', blockType: 'languages', zone: 'side', index: 0 }).cv.blocks.find((block) => block.type === 'languages')?.title).toBe('Languages')
+    expect(state.cv.language).toBe('fr')
+  })
+
   it('duplique un élément sans fermer le panneau', () => {
     const state = initialState()
     const block = state.cv.blocks.find((candidate) => candidate.type === 'experience')

@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  addBlock, addItem, createBlock, createEmptyCv, createItem, duplicateBlock, duplicateCv, duplicateItem, moveBlock, moveItem,
-  moveBlockToZone, removeBlock, removeItem, renameCv, setStatus, setTemplate, updateBasics, updateBlock, updateItem, defaultLayout, setLayout,
+  addBlock, addItem, createBlock, createEmptyCv, createItem, duplicateBlock, duplicateCv, duplicateCvInLanguage, duplicateItem, moveBlock, moveItem,
+  moveBlockToZone, removeBlock, removeItem, renameCv, setLanguage, setStatus, setTemplate, updateBasics, updateBlock, updateItem, defaultLayout, setLayout,
 } from './cv'
-import { blockLabels } from './labels'
+import { blockLabels, cvBlockTitles, defaultBlockTitle, levelSuggestions } from './labels'
 import { templates } from './templates'
 import { createExampleCv } from './example'
-import { emptyRichText, richTextFromPlain } from './richText'
+import { emptyRichText, richTextFromPlain, richTextToPlain } from './richText'
 import type { Block, BlockType, Cv, ZoneId } from './types'
 
 afterEach(() => vi.useRealTimers())
@@ -135,6 +135,40 @@ describe('Modèle de CV', () => {
     expect(addBlock(cv, 'skills').blocks.at(-1)).toMatchObject({ type: 'skills', zone: 'side' })
     expect(addBlock(cv, 'skills', 'main').blocks.at(-1)).toMatchObject({ type: 'skills', zone: 'main' })
     expect(cv.blocks).toHaveLength(0)
+  })
+
+  it('utilise les titres du CV pour chaque type de bloc', () => {
+    const cv = createEmptyCv('CV', 'lateral-gauche', 'en')
+    for (const type of Object.keys(blockLabels) as BlockType[]) {
+      expect(defaultBlockTitle(type, 'fr')).toBe(blockLabels[type].title)
+      expect(createBlock(type, 'main', 'en').title).toBe(cvBlockTitles.en[type])
+      expect(addBlock(cv, type).blocks[0].title).toBe(cvBlockTitles.en[type])
+    }
+  })
+
+  it('change seulement les titres exactement identiques au titre par défaut', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+    const cv = withExperience()
+    cv.blocks[2].title = 'Expériences professionnelles '
+    const before = structuredClone(cv)
+    vi.setSystemTime(new Date('2026-01-02T00:00:00.000Z'))
+    const english = setLanguage(cv, 'en')
+    expect(english).toMatchObject({ language: 'en', updatedAt: '2026-01-02T00:00:00.000Z' })
+    expect(english.blocks.map((block) => block.title)).toEqual(['Identity', 'Profile', 'Expériences professionnelles '])
+    expect(setLanguage(english, 'fr').blocks.map((block) => block.title))
+      .toEqual(['Identité', 'Titre / Accroche', 'Expériences professionnelles '])
+    expect(cv).toEqual(before)
+  })
+
+  it('propose les niveaux adaptés au type de bloc et à la langue', () => {
+    expect(levelSuggestions('languages', 'fr')).toEqual(['Langue maternelle', 'Bilingue', 'Courant (C1)', 'Avancé (B2)', 'Intermédiaire (B1)', 'Notions (A2)'])
+    expect(levelSuggestions('languages', 'en')).toEqual(['Native', 'Bilingual', 'Fluent (C1)', 'Advanced (B2)', 'Intermediate (B1)', 'Basic (A2)'])
+    for (const type of ['skills', 'computerSkills'] as BlockType[]) {
+      expect(levelSuggestions(type, 'fr')).toEqual(['Expert', 'Confirmé', 'Intermédiaire', 'Débutant'])
+      expect(levelSuggestions(type, 'en')).toEqual(['Expert', 'Advanced', 'Intermediate', 'Beginner'])
+    }
+    expect(levelSuggestions('softSkills', 'en')).toEqual([])
   })
 
   it('refuse l’ajout ou la duplication d’une identité déjà présente', () => {
@@ -292,6 +326,25 @@ describe('Modèle de CV', () => {
     expect(duplicate.createdAt).toBe(duplicate.updatedAt)
   })
 
+  it('crée une version dans une autre langue avec de nouveaux identifiants', () => {
+    const cv = setStatus(withExperience(), 'archive')
+    cv.blocks[1].title = 'Titre personnel'
+    const before = structuredClone(cv)
+    const copy = duplicateCvInLanguage(cv, 'en')
+    expect(copy).toMatchObject({ name: 'Mon CV (EN)', status: 'en-cours', language: 'en' })
+    expect(copy.id).not.toBe(cv.id)
+    expect(copy.blocks.map((block) => block.title)).toEqual(['Identity', 'Titre personnel', 'Work Experience'])
+    for (let index = 0; index < cv.blocks.length; index++) expect(copy.blocks[index].id).not.toBe(cv.blocks[index].id)
+    const original = cv.blocks[2]
+    const duplicated = copy.blocks[2]
+    if (original.type !== 'experience' || duplicated.type !== 'experience') throw new Error('Type de bloc incorrect')
+    expect(duplicated.items[0].id).not.toBe(original.items[0].id)
+    expect(duplicated.items[0].description).toEqual(original.items[0].description)
+    duplicated.items[0].position = 'Autre'
+    expect(cv).toEqual(before)
+    expect(duplicateCvInLanguage(copy, 'fr')).toMatchObject({ name: 'Mon CV (EN) (FR)', language: 'fr' })
+  })
+
   it('ne modifie jamais le CV reçu et actualise la date de modification', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
@@ -337,5 +390,24 @@ describe('Modèles et exemple', () => {
       items: [{ description: { content: [{ type: 'bulletList' }] } }],
     })
     expect(cv.blocks.filter((block) => block.type === 'identity')).toHaveLength(1)
+  })
+
+  it('remplit intégralement l’exemple en anglais', () => {
+    const cv = createExampleCv('en')
+    expect(cv.name).toBe('Camille Example CV')
+    expect(cv.basics).toMatchObject({ name: { value: 'Camille Example' }, label: { value: 'Digital Project Manager' }, location: { value: 'London' } })
+    expect(cv.blocks.map((block) => block.title)).toEqual(['Identity', 'Profile', 'Work Experience', 'Education', 'Skills'])
+    const summary = cv.blocks[1]
+    const experience = cv.blocks[2]
+    const education = cv.blocks[3]
+    const skills = cv.blocks[4]
+    if (summary.type !== 'summary' || experience.type !== 'experience' || education.type !== 'education' || skills.type !== 'skills') throw new Error('Type de bloc incorrect')
+    expect(richTextToPlain(summary.text)).toBe('I coordinate useful and accessible digital projects.')
+    expect(experience.items[0]).toMatchObject({ position: 'Digital Project Manager', organization: 'Example Association', location: 'London' })
+    expect(richTextToPlain(experience.items[0].description)).toContain('Supporting teams.')
+    expect(education.items[0]).toMatchObject({ degree: 'Master’s in Project Management', institution: 'Example University' })
+    expect(richTextToPlain(education.items[0].description)).toBe('Training in project management.')
+    expect(skills.items[0]).toMatchObject({ name: 'Project management', level: 'Advanced' })
+    expect(richTextToPlain(skills.items[0].description)).toBe('Organisation and coordination.')
   })
 })

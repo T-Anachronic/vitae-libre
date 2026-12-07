@@ -23,6 +23,11 @@ describe('Création et lecture des CV', () => {
     expect(source).toEqual(copy)
   })
 
+  it('utilise la langue du CV pour un titre manquant', () => {
+    const source = { schemaVersion: 1, id: 'cv', name: 'CV', language: 'en', blocks: [{ id: 'b', type: 'summary' }] }
+    expect(normalizeCv(source)?.blocks[0].title).toBe('Profile')
+  })
+
   it('nettoie les textes riches de chaque bloc et élément', () => {
     const source = createExampleCv('fr')
     const experience = source.blocks.find((block) => block.type === 'experience')

@@ -116,7 +116,7 @@ function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dis
 
   if (!position) return null
   return createPortal(
-    <div className="block-actions" role="group" aria-label={`Actions pour ${block.title}`} style={{ left: position.left, top: position.top }}>
+    <div className="block-actions" lang="fr" role="group" aria-label={`Actions pour ${block.title}`} style={{ left: position.left, top: position.top }}>
       <button type="button" className="icon-button" aria-label="Modifier" title="Modifier" onClick={() => dispatch({ type: 'openEditor', blockId: block.id })}><Icon name="edit" /></button>
       <button type="button" className="icon-button" aria-label="Embellir" title="Embellir" aria-expanded={styleOpen} onClick={() => setStyleOpen(!styleOpen)}><Icon name="brush" /></button>
       <button type="button" className="icon-button" aria-label="Monter" title="Monter" disabled={index === 0} onClick={() => dispatch({ type: 'move', blockId: block.id, direction: 'up' })}><Icon name="up" /></button>
@@ -168,7 +168,7 @@ export function PageZone({ zone, cv, selectedBlockId, selectedButtonRef, pageRef
   return (
     <section ref={setNodeRef} className={`page-zone zone-${zone}${isOver ? ' zone-over' : ''}`} aria-label={zoneLabel(cv, zone)}>
       <div className="zone-content">
-        {blocks.length === 0 && <p className="empty-zone">Glisse un bloc ici</p>}
+        {blocks.length === 0 && <p className="empty-zone" lang="fr">Glisse un bloc ici</p>}
         <SortableContext items={blocks.map((block) => block.id)} strategy={verticalListSortingStrategy}>
           {blocks.map((block, index) => {
             const slot = blocks.slice(0, index).filter((item) => item.id !== activeId).length
@@ -183,7 +183,7 @@ export function PageZone({ zone, cv, selectedBlockId, selectedButtonRef, pageRef
           {target?.zone === zone && target.index === remainingCount && <span className="drop-indicator end" />}
         </SortableContext>
       </div>
-      <span className="zone-label">{zoneLabel(cv, zone)}</span>
+      <span className="zone-label" lang="fr">{zoneLabel(cv, zone)}</span>
     </section>
   )
 }

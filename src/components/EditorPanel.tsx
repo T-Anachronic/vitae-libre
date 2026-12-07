@@ -34,7 +34,7 @@ export function EditorPanel({ block, basics, language, zone, dirty, closeRef, on
       <div className="editing-header">
         <div className="editing-title">
           {block.type === 'identity' ? <h2>Mes informations</h2> : renaming ?
-            <input aria-label="Nom du bloc" autoFocus value={title} onChange={(event) => {
+            <input aria-label="Nom du bloc" lang={language} spellCheck autoFocus value={title} onChange={(event) => {
               setTitle(event.target.value)
               onBlockChange({ ...block, title: event.target.value })
             }} onBlur={finishRename}

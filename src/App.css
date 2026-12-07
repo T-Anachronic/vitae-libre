@@ -25,6 +25,10 @@ button:not(:disabled) { cursor: pointer; }
 .brand strong { font-size: 19px; white-space: nowrap; }
 .brand span, .unsaved { color: #57606A; font-size: 13px; }
 .header-actions { gap: 12px; }
+.editor-language { display: flex; gap: 3px; }
+.editor-language button { min-width: 36px; min-height: 36px; border: 1px solid #d8dee4; border-radius: 5px; background: white; color: #57606A; }
+.editor-language button[aria-pressed="true"] { border-color: #2F5D8A; background: #e7eff7; color: #2F5D8A; font-weight: 700; }
+.language-notice { padding: 8px 20px; background: #EEF3F8; color: #1F2328; font-size: 13px; }
 .future-action { display: flex; align-items: center; gap: 4px; }
 .future-action button { min-height: 36px; padding: 0 10px; border: 1px solid #d8dee4; border-radius: 6px; background: #F7F8FA; color: #57606A; }
 .future-action small { color: #57606A; font-size: 10px; white-space: nowrap; }
@@ -152,6 +156,10 @@ button:not(:disabled) { cursor: pointer; }
 .basics-row { display: flex; align-items: end; gap: 8px; }
 .basics-row .form-field { flex: 1; }
 .basics-row .check-field { flex: 0 0 auto; }
+.english-advice { display: flex; gap: 8px; margin-top: 12px; padding: 10px; border-radius: 6px; background: #EEF3F8; }
+.english-advice-icon { display: grid; flex: 0 0 20px; height: 20px; place-items: center; border-radius: 50%; background: #2F5D8A; color: white; font-size: 13px; font-weight: 700; }
+.english-advice p { margin: 0 0 8px; }
+.english-advice button { min-height: 36px; padding: 4px 8px; border: 1px solid #2F5D8A; border-radius: 5px; background: white; color: #2F5D8A; }
 .birth-field { margin-top: 16px; }
 .birth-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .birth-mode { display: flex; flex-wrap: wrap; gap: 12px; margin: 4px 0 8px; padding: 0; border: 0; font-size: 13px; }

@@ -1,4 +1,4 @@
-import { blockLabels } from './labels'
+import { blockLabels, defaultBlockTitle } from './labels'
 import { templates } from './templates'
 import { emptyRichText, richTextFromPlain, sanitizeRichText } from './richText'
 import type { Basics, Block, BlockType, Cv, CvLanguage, CvLayout, CvStatus, EducationItem, ExperienceItem, ReferenceItem, SimpleItem, TemplateId, VisibleField, ZoneId } from './types'
@@ -135,8 +135,8 @@ export function updateBasics(cv: Cv, partialBasics: Partial<Basics>): Cv {
   return result
 }
 
-export function createBlock(type: BlockType, zone: ZoneId): Block {
-  const base = { id: crypto.randomUUID(), title: blockLabels[type].title, zone, visible: true }
+export function createBlock(type: BlockType, zone: ZoneId, language: CvLanguage = 'fr'): Block {
+  const base = { id: crypto.randomUUID(), title: defaultBlockTitle(type, language), zone, visible: true }
   switch (type) {
     case 'identity': return { ...base, type }
     case 'summary':
@@ -224,7 +224,7 @@ export function normalizeCv(value: unknown): Cv | null {
     if (typeof zone !== 'string' || !template.zones.some((item) => item.id === zone) ||
       (source.title !== undefined && typeof source.title !== 'string') ||
       (source.visible !== undefined && typeof source.visible !== 'boolean')) return null
-    const block = createBlock(type, zone as ZoneId)
+    const block = createBlock(type, zone as ZoneId, value.language ?? 'fr')
     block.id = source.id
     block.title = source.title ?? block.title
     block.visible = source.visible ?? true
@@ -266,7 +266,7 @@ export function normalizeCv(value: unknown): Cv | null {
 export function addBlock(cv: Cv, type: BlockType, zone?: ZoneId): Cv {
   if (type === 'identity' && cv.blocks.some((block) => block.type === 'identity')) return cv
   const result = copyCv(cv)
-  result.blocks.push(createBlock(type, zone ?? templates[cv.templateId].defaultZones[type]))
+  result.blocks.push(createBlock(type, zone ?? templates[cv.templateId].defaultZones[type], cv.language))
   return result
 }
 
@@ -359,6 +359,15 @@ export function renameCv(cv: Cv, name: string): Cv {
   return { ...copyCv(cv), name }
 }
 
+export function setLanguage(cv: Cv, language: CvLanguage): Cv {
+  const result = copyCv(cv)
+  result.language = language
+  for (const block of result.blocks) {
+    if (block.title === defaultBlockTitle(block.type, cv.language)) block.title = defaultBlockTitle(block.type, language)
+  }
+  return result
+}
+
 export function duplicateCv(cv: Cv): Cv {
   const result = copyCv(cv)
   return {
@@ -368,4 +377,14 @@ export function duplicateCv(cv: Cv): Cv {
     status: 'en-cours',
     createdAt: result.updatedAt,
   }
+}
+
+export function duplicateCvInLanguage(cv: Cv, language: CvLanguage): Cv {
+  const result = duplicateCv(cv)
+  result.name = `${cv.name} (${language.toUpperCase()})`
+  for (const block of result.blocks) {
+    block.id = crypto.randomUUID()
+    if ('items' in block) for (const item of block.items) item.id = crypto.randomUUID()
+  }
+  return setLanguage(result, language)
 }

@@ -1,10 +1,11 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useId } from 'react'
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { formatPeriod } from '../model/dates'
-import type { Basics, Block, CvLanguage, EducationItem, ExperienceItem, ReferenceItem, SimpleItem } from '../model/types'
+import { levelSuggestions } from '../model/labels'
+import type { Basics, Block, BlockType, CvLanguage, EducationItem, ExperienceItem, ReferenceItem, SimpleItem } from '../model/types'
 import type { CvAction } from '../state/cvReducer'
 import { BasicsForm } from './BasicsForm'
 import { invalidPeriod } from './dateValidation'
@@ -15,12 +16,15 @@ const RichTextEditor = lazy(() => import('./RichTextEditor').then((module) => ({
 type Item = ExperienceItem | EducationItem | SimpleItem | ReferenceItem
 export type ItemAction = Extract<CvAction, { type: 'addItem' | 'updateItem' | 'removeItem' | 'duplicateItem' | 'moveItem' }>
 
-function TextField({ label, value, onChange, placeholder, autoFocus = false }: {
-  label: string; value: string; onChange: (value: string) => void; placeholder?: string; autoFocus?: boolean
+function TextField({ label, value, onChange, language, suggestions = [], placeholder, autoFocus = false }: {
+  label: string; value: string; onChange: (value: string) => void; language: CvLanguage; suggestions?: string[]; placeholder?: string; autoFocus?: boolean
 }) {
+  const listId = useId()
   return <label className="form-field">
     {label}
-    <input type="text" value={value} autoFocus={autoFocus} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+    <input type="text" lang={language} spellCheck list={suggestions.length ? listId : undefined}
+      value={value} autoFocus={autoFocus} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+    {suggestions.length > 0 && <datalist id={listId}>{suggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}</datalist>}
   </label>
 }
 
@@ -36,25 +40,25 @@ function itemDetails(item: Item, language: CvLanguage): string {
   return ''
 }
 
-function ItemFields({ item, language, onChange, autoFocus }: { item: Item; language: CvLanguage; onChange: (item: Item) => void; autoFocus: boolean }) {
+function ItemFields({ item, blockType, language, onChange, autoFocus }: { item: Item; blockType: BlockType; language: CvLanguage; onChange: (item: Item) => void; autoFocus: boolean }) {
   return (
     <div className="item-fields">
       {'position' in item && <>
-        <TextField label="Poste" value={item.position} autoFocus={autoFocus} onChange={(position) => onChange({ ...item, position })} />
-        <TextField label="Employeur ou structure" value={item.organization} onChange={(organization) => onChange({ ...item, organization })} />
+        <TextField label="Poste" language={language} value={item.position} autoFocus={autoFocus} onChange={(position) => onChange({ ...item, position })} />
+        <TextField label="Employeur ou structure" language={language} value={item.organization} onChange={(organization) => onChange({ ...item, organization })} />
       </>}
       {'degree' in item && <>
-        <TextField label="Diplôme ou certificat" value={item.degree} autoFocus={autoFocus} onChange={(degree) => onChange({ ...item, degree })} />
-        <TextField label="Établissement" value={item.institution} onChange={(institution) => onChange({ ...item, institution })} />
+        <TextField label="Diplôme ou certificat" language={language} value={item.degree} autoFocus={autoFocus} onChange={(degree) => onChange({ ...item, degree })} />
+        <TextField label="Établissement" language={language} value={item.institution} onChange={(institution) => onChange({ ...item, institution })} />
       </>}
-      {'name' in item && <TextField label="Nom" value={item.name} autoFocus={autoFocus} onChange={(name) => onChange({ ...item, name })} />}
+      {'name' in item && <TextField label="Nom" language={language} value={item.name} autoFocus={autoFocus} onChange={(name) => onChange({ ...item, name })} />}
       {'location' in item && <>
-        <TextField label="Lieu" value={item.location} onChange={(location) => onChange({ ...item, location })} />
+        <TextField label="Lieu" language={language} value={item.location} onChange={(location) => onChange({ ...item, location })} />
         <div className="date-fields">
-          <MonthPicker label="Début" language={language} value={item.startDate} onChange={(startDate) => onChange({ ...item, startDate })} />
+          <MonthPicker label="Début" value={item.startDate} onChange={(startDate) => onChange({ ...item, startDate })} />
           {'current' in item && item.current
             ? <div className="month-field"><span className="month-label">Fin</span><span className="month-today">Aujourd'hui</span></div>
-            : <MonthPicker label="Fin" language={language} value={item.endDate} onChange={(endDate) => onChange({ ...item, endDate })} />}
+            : <MonthPicker label="Fin" value={item.endDate} onChange={(endDate) => onChange({ ...item, endDate })} />}
         </div>
         {'current' in item && <label className="check-field">
           <input type="checkbox" checked={item.current} onChange={(event) => onChange({ ...item, current: event.target.checked })} />
@@ -62,20 +66,21 @@ function ItemFields({ item, language, onChange, autoFocus }: { item: Item; langu
         </label>}
         {invalidPeriod(item) && <p className="date-error" role="alert">La fin doit être après le début.</p>}
       </>}
-      {'level' in item && <TextField label="Niveau" value={item.level} placeholder="Courant, Avancé…" onChange={(level) => onChange({ ...item, level })} />}
+      {'level' in item && <TextField label="Niveau" language={language} value={item.level} suggestions={levelSuggestions(blockType, language)}
+        onChange={(level) => onChange({ ...item, level })} />}
       {'role' in item && <>
-        <TextField label="Fonction" value={item.role} onChange={(role) => onChange({ ...item, role })} />
-        <TextField label="Contact" value={item.contact} onChange={(contact) => onChange({ ...item, contact })} />
+        <TextField label="Fonction" language={language} value={item.role} onChange={(role) => onChange({ ...item, role })} />
+        <TextField label="Contact" language={language} value={item.contact} onChange={(contact) => onChange({ ...item, contact })} />
       </>}
       <Suspense fallback={<p>Chargement de l’éditeur…</p>}>
-        <RichTextEditor label="Description" value={item.description} onChange={(description) => onChange({ ...item, description })} />
+        <RichTextEditor label="Description" language={language} value={item.description} onChange={(description) => onChange({ ...item, description })} />
       </Suspense>
     </div>
   )
 }
 
-function SortableItem({ item, language, index, count, blockId, expanded, autoFocus, onOpen, onItemAction }: {
-  item: Item; language: CvLanguage; index: number; count: number; blockId: string; expanded: boolean; autoFocus: boolean
+function SortableItem({ item, blockType, language, index, count, blockId, expanded, autoFocus, onOpen, onItemAction }: {
+  item: Item; blockType: BlockType; language: CvLanguage; index: number; count: number; blockId: string; expanded: boolean; autoFocus: boolean
   onOpen: () => void; onItemAction: (action: ItemAction) => string | undefined
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
@@ -96,7 +101,7 @@ function SortableItem({ item, language, index, count, blockId, expanded, autoFoc
           if (window.confirm(`Supprimer l'élément « ${name} » ?`)) onItemAction({ type: 'removeItem', blockId, itemId: item.id })
         }}>✕</button>
       </div>
-      {expanded && <ItemFields item={item} language={language} autoFocus={autoFocus} onChange={(updated) => onItemAction({ type: 'updateItem', blockId, item: updated })} />}
+      {expanded && <ItemFields item={item} blockType={blockType} language={language} autoFocus={autoFocus} onChange={(updated) => onItemAction({ type: 'updateItem', blockId, item: updated })} />}
     </div>
   )
 }
@@ -111,7 +116,7 @@ export function BlockForm({ block, basics, language, openItemId, focusItemId, on
 
   if (block.type === 'identity') return <BasicsForm basics={basics} language={language} onChange={onBasicsChange} />
   if ('text' in block) return <Suspense fallback={<p>Chargement de l’éditeur…</p>}>
-    <RichTextEditor label="Texte" value={block.text} onChange={(text) => onBlockChange({ ...block, text })} />
+    <RichTextEditor label="Texte" language={language} value={block.text} onChange={(text) => onBlockChange({ ...block, text })} />
   </Suspense>
 
   function dragEnd(event: DragEndEvent) {
@@ -133,7 +138,7 @@ export function BlockForm({ block, basics, language, openItemId, focusItemId, on
         },
       }}>
         <SortableContext items={block.items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
-          {block.items.map((item, index) => <SortableItem key={item.id} item={item} language={language} index={index} count={block.items.length} blockId={block.id}
+          {block.items.map((item, index) => <SortableItem key={item.id} item={item} blockType={block.type} language={language} index={index} count={block.items.length} blockId={block.id}
             expanded={openItemId === item.id} autoFocus={focusItemId === item.id} onOpen={() => onOpenItem(openItemId === item.id ? null : item.id)}
             onItemAction={onItemAction} />)}
         </SortableContext>

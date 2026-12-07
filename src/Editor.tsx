@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
 import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { moveItem } from './model/cv'
+import { moveItem, setLanguage } from './model/cv'
 import { isValidBirthAge } from './model/dates'
 import { blockLabels } from './model/labels'
 import { templates } from './model/templates'
-import type { Basics, Block, BlockType, Cv, ZoneId } from './model/types'
+import type { Basics, Block, BlockType, Cv, CvLanguage, ZoneId } from './model/types'
 import { cvReducer } from './state/cvReducer'
 import type { CvAction } from './state/cvReducer'
 import { Icon, LibraryItem, PageZone, ZoneSeparator } from './components/Page'
@@ -45,10 +45,15 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
   const [target, setTarget] = useState<DropTarget | null>(null)
   const [draft, setDraft] = useState<Cv | null>(null)
   const [savedNotice, setSavedNotice] = useState<Cv | null>(null)
+  const [languageNotice, setLanguageNotice] = useState('')
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const languageTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const currentCvRef = useRef(cv)
   useLayoutEffect(() => { currentCvRef.current = cv }, [cv])
-  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current) }, [])
+  useEffect(() => () => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current)
+    if (languageTimer.current) clearTimeout(languageTimer.current)
+  }, [])
   const pageRef = useRef<HTMLDivElement>(null)
   const selectedButtonRef = useRef<HTMLButtonElement>(null)
   const closeEditorRef = useRef<HTMLButtonElement>(null)
@@ -161,6 +166,15 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
     updateDraft({ type: 'updateBasics', basics })
   }
 
+  function changeLanguage(language: CvLanguage) {
+    if (language === cv.language) return
+    dispatchCv({ type: 'setLanguage', language })
+    setDraft((current) => current ? setLanguage(current, language) : null)
+    if (languageTimer.current) clearTimeout(languageTimer.current)
+    setLanguageNotice(`Titres et dates passés en ${language === 'en' ? 'anglais' : 'français'}. Tes titres personnalisés n'ont pas changé.`)
+    languageTimer.current = setTimeout(() => setLanguageNotice(''), 4000)
+  }
+
   function reorderItem(itemId: string, toIndex: number) {
     if (!draft || !draftBlock || !('items' in draftBlock)) throw new Error('Brouillon introuvable.')
     const from = draftBlock.items.findIndex((item) => item.id === itemId)
@@ -249,6 +263,10 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
               onBlur={() => { setName(cv.name); setRenaming(false) }}
               onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setName(cv.name); setRenaming(false) } }} /></form> :
               <button type="button" className="rename-editor" onClick={() => { setName(cv.name); setRenaming(true) }}>{cv.name}</button>}
+            <div className="editor-language" role="group" aria-label="Langue du CV">
+              <button type="button" aria-pressed={cv.language === 'fr'} onClick={() => changeLanguage('fr')}>FR</button>
+              <button type="button" aria-pressed={cv.language === 'en'} onClick={() => changeLanguage('en')}>EN</button>
+            </div>
           </div>
           <div className="header-actions">
             {!unavailable && <span className={`save-status ${status}`} role="status">{status === 'saving' ? 'Enregistrement…' :
@@ -258,6 +276,7 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
             <span className="future-action"><button type="button" disabled>Exporter</button><small>Phase 2</small></span>
           </div>
         </header>
+        {languageNotice && <div className="language-notice" role="status">{languageNotice}</div>}
         <div className="workspace">
           <nav className="toolbar" aria-label="Outils de l’éditeur">
             {panels.map((item) => (

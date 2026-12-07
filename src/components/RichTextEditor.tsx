@@ -3,6 +3,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extensions'
 import { sanitizeRichText, type RichText } from '../model/richText'
+import type { CvLanguage } from '../model/types'
 
 function validHref(href: string): string | null {
   const doc = sanitizeRichText({
@@ -59,10 +60,11 @@ function ToolButton({ label, pressed, disabled, onClick, children }: ToolButtonP
   )
 }
 
-export function RichTextEditor({ value, onChange, label }: {
+export function RichTextEditor({ value, onChange, label, language }: {
   value: RichText
   onChange: (value: RichText) => void
   label: string
+  language: CvLanguage
 }) {
   const [linkOpen, setLinkOpen] = useState(false)
   const [linkValue, setLinkValue] = useState('')
@@ -74,9 +76,16 @@ export function RichTextEditor({ value, onChange, label }: {
     content: sanitizeRichText(value),
     autofocus: false,
     shouldRerenderOnTransaction: true,
-    editorProps: { attributes: { class: 'rich-text-content', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId } },
+    editorProps: { attributes: { class: 'rich-text-content', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, lang: language, spellcheck: 'true' } },
     onUpdate: ({ editor: current }) => onChange(sanitizeRichText(current.getJSON())),
   })
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    editor.setOptions({ editorProps: { attributes: {
+      class: 'rich-text-content', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, lang: language, spellcheck: 'true',
+    } } })
+  }, [editor, labelId, language])
 
   useEffect(() => {
     // L'éditeur n'est pas encore affiché : on attend, sinon Tiptap lève une erreur et la page devient blanche.

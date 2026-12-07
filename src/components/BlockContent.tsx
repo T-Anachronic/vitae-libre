@@ -66,7 +66,7 @@ export function BlockContent({ block, cv }: { block: Block; cv: Cv }) {
   }
   return <>
     {block.type !== 'identity' && <strong className="cv-block-title">{block.title}</strong>}
-    {empty ? <span className="block-empty">Vide : clique sur ✎ pour remplir</span> : content}
-    {!block.visible && <span className="block-hidden">masqué</span>}
+    {empty ? <span className="block-empty" lang="fr">Vide : clique sur ✎ pour remplir</span> : content}
+    {!block.visible && <span className="block-hidden" lang="fr">masqué</span>}
   </>
 }
