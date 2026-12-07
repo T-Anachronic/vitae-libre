@@ -1,0 +1,25 @@
+# Bibliothèques installées par npm (se réinstallent avec « npm install »)
+node_modules/
+
+# Site construit par Vite (se reconstruit avec « npm run build »)
+dist/
+dist-ssr/
+*.local
+
+# Journaux
+*.log
+npm-debug.log*
+
+# Fichiers système macOS
+.DS_Store
+
+# Copies de sauvegarde
+*.bak-*
+
+# Réglages d'éditeurs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Rapport de couverture des tests
+coverage/
