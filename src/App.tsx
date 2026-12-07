@@ -323,8 +323,6 @@ function App() {
   const [active, setActive] = useState<DragSource | null>(null)
   const [target, setTarget] = useState<DropTarget | null>(null)
   const [draft, setDraft] = useState<Block | null>(null)
-  const [saved, setSaved] = useState(false)
-  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pageRef = useRef<HTMLDivElement>(null)
   const selectedButtonRef = useRef<HTMLButtonElement>(null)
   const closeEditorRef = useRef<HTMLButtonElement>(null)
@@ -353,14 +351,12 @@ function App() {
       if (dirty && !window.confirm('Fermer sans enregistrer ?')) return
       if (action.type === 'toggleVisibility') dispatchCv({ type: 'closeEditor' })
       setDraft(null)
-      setSaved(false)
     }
     if (action.type === 'openEditor') {
       if (action.blockId === editingBlockId) return
       const block = cv.blocks.find((item) => item.id === action.blockId)
       if (!block) throw new Error(`Bloc introuvable : ${action.blockId}`)
       setDraft(structuredClone(block))
-      setSaved(false)
     }
     dispatchCv(action)
   }
@@ -368,14 +364,9 @@ function App() {
   function saveDraft() {
     if (!dirty || !draft || !editingBlock) return
     dispatchCv({ type: 'update', block: { ...editingBlock, title: draft.title, visible: draft.visible } })
-    setSaved(true)
-    if (savedTimerRef.current) clearTimeout(savedTimerRef.current)
-    savedTimerRef.current = setTimeout(() => setSaved(false), 2000)
+    dispatchCv({ type: 'closeEditor' })
+    setDraft(null)
   }
-
-  useEffect(() => () => {
-    if (savedTimerRef.current) clearTimeout(savedTimerRef.current)
-  }, [])
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -467,7 +458,7 @@ function App() {
           <main className="preview-area">
             <div className="preview-container">
               <p className="preview-heading">Aperçu A4 · modèle {template.name}</p>
-              <div className={`page page-${cv.templateId}`} ref={pageRef}
+              <div className={`page page-${cv.templateId}`} ref={pageRef} lang="fr"
                 style={{
                   gridTemplateColumns: cv.templateId === 'une-colonne' ? '100%' : `${cv.layout.columnSplit}% ${100 - cv.layout.columnSplit}%`,
                   gridTemplateRows: cv.templateId === 'une-colonne' || cv.templateId === 'bandeau-deux-colonnes'
@@ -500,19 +491,16 @@ function App() {
                 <label htmlFor="block-title">Titre du bloc</label>
                 <input id="block-title" type="text" value={draft.title} onChange={(event) => {
                   setDraft({ ...draft, title: event.target.value })
-                  setSaved(false)
                 }} />
                 <label className="visibility-field">
                   <input type="checkbox" checked={draft.visible} onChange={(event) => {
                     setDraft({ ...draft, visible: event.target.checked })
-                    setSaved(false)
                   }} />
                   Afficher ce bloc sur le CV
                 </label>
                 <p>Le formulaire complet de ce bloc arrive à l’étape 3</p>
               </div>
               <div className="editing-footer">
-                <span className="saved-message" role="status">{saved ? 'Enregistré' : ''}</span>
                 <button type="button" className="cancel-editor" onClick={() => dispatch({ type: 'closeEditor' })}>Annuler</button>
                 <button type="submit" className="save-editor" disabled={!dirty}>Enregistrer</button>
               </div>
