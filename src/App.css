@@ -1,0 +1,13 @@
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 4rem 1.5rem;
+}
+
+h1 {
+  margin: 0 0 1rem;
+}
+
+p {
+  line-height: 1.6;
+}
