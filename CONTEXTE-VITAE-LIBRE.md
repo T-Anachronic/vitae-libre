@@ -41,17 +41,18 @@ Un éditeur de CV par blocs, libre et open source, qui tourne entièrement dans 
 | D7 | Mise en ligne de test sur GitHub Pages (gratuit, simple lien à partager). |
 | D8 | Dépendances : uniquement des bibliothèques open source, gratuites, avec une licence compatible AGPL-3.0. |
 
-## 5. Pile technique (proposée, à confirmer par Claude Code en Phase 0)
-- Vite + React + TypeScript (justification : l'éditeur par blocs a beaucoup d'états et d'écrans ; une base structurée évite que le code devienne ingérable).
+## 5. Pile technique (confirmée en Phase 0)
+- Vite 8 + React 19 + TypeScript 7 (justification : l'éditeur par blocs a beaucoup d'états et d'écrans ; une base structurée évite que le code devienne ingérable).
 - Glisser-déposer : dnd-kit.
-- Export Word : bibliothèque `docx`. Export PDF : impression navigateur stylée A4 (ou pdf-lib si besoin).
+- Export Word : bibliothèque `docx`. Export PDF : impression navigateur A4 (pdf-lib écarté, plus maintenu depuis 2021).
 - Import Word : `mammoth`. Import PDF : `pdf.js` (lecture du texte).
 - Sauvegarde : stockage local du navigateur (IndexedDB) + fichier `.json`.
 - Tests : Vitest pour la logique, vérification manuelle à l'écran à chaque étape.
+- Vérification du code : Oxlint (MIT), fourni par le modèle Vite.
 
 ## 6. Outils (stack du poste — voir `~/PasserelleIA/STACK-POSTE.md`)
 - **Claude Code** (app Claude, mode </>) : supervise, planifie, vérifie, écrit lui-même ce qu'il peut.
-- **GitHub Copilot** (app desktop) : exécute les tâches de code que Claude Code lui confie par prompt.
+- **GitHub Copilot** (app desktop) : exécute les tâches de code que Claude Code lui confie par prompt. Démarrer la session sur le dossier ~/Projets/vitae-libre lui-même, jamais en copie isolée.
 - **Git + GitHub Desktop** : sauvegardes et historique. Compte GitHub : T-Anachronic.
 - **Node v24**, Homebrew.
 - Pas de Blender ni de Godot dans ce projet.
@@ -82,7 +83,10 @@ Un éditeur de CV par blocs, libre et open source, qui tourne entièrement dans 
 
 ## 9. Statut
 - 07/12/2026 : projet créé. Prochaine étape : Phase 0.
+- 07/12/2026 : Phase 0 terminée. Dépôt public github.com/T-Anachronic/vitae-libre, page Vitae Libre affichée en local. Prochaine étape : Phase 1.
 
 ## 10. Journal des décisions
 - 07/12/2026 : choix du nom Vitae Libre, V1 = CV, gratuit, open source AGPL-3.0, 100 % navigateur.
 - 07/12/2026 : OpenResume évalué et écarté (dernier commit en 10/2024, rubriques fixes, traceur Vercel) ; sert seulement d'inspiration pour l'import PDF en Phase 3, sans copie de code.
+- 07/12/2026 : pile technique confirmée ; export PDF par impression navigateur.
+- 07/12/2026 : Copilot a travaillé dans une copie isolée ; squelette rapatrié par Claude Code, règle ajoutée en §6.

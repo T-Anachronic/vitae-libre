@@ -18,7 +18,7 @@ Un éditeur de CV par blocs, libre et gratuit, qui fonctionne entièrement dans 
 - Aucune police ni aucun script n'est chargé depuis un site extérieur.
 
 ## État actuel
-🚧 **En construction : Phase 0.** Le dépôt, la licence et les règles du projet sont en place. L'application n'est pas encore utilisable.
+🚧 **En construction.** Phase 0 terminée : le squelette de l'application est en place. Prochaine étape : l'éditeur par blocs (Phase 1). L'application n'est pas encore utilisable.
 
 Les étapes suivantes :
 1. Éditeur par blocs et sauvegarde automatique.
@@ -26,6 +26,11 @@ Les étapes suivantes :
 3. Import des fichiers .docx et .pdf.
 4. Mise en ligne de test sur GitHub Pages.
 5. Version 1.0 après les retours des testeurs.
+
+## Lancer le projet sur son ordinateur
+Il faut Node.js. Dans le dossier du projet :
+1. `npm ci` (installe les bibliothèques)
+2. `npm run dev` (lance la page de test, puis ouvrir l'adresse affichée)
 
 ## Licence
 Vitae Libre est distribué sous licence **GNU AGPL-3.0** (voir le fichier [LICENSE](LICENSE)). Tout le monde peut l'utiliser, le copier et le modifier. Toute version modifiée et diffusée doit rester libre, sous la même licence.

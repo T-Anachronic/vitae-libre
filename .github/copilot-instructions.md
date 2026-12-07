@@ -15,6 +15,7 @@ La référence du projet est CONTEXTE-VITAE-LIBRE.md, à la racine. Lis-le avant
 - Ne fais ni commit ni push : la personne s'en charge avec GitHub Desktop.
 
 ## Façon de travailler
+- Travaille directement dans ce dossier, jamais dans une copie isolée ou une autre branche.
 - Fais uniquement ce que demande le prompt, sans élargir la tâche.
 - À la fin, liste les fichiers créés ou modifiés, et explique en français simple comment tester le résultat à l'écran.
 - Si quelque chose bloque ou semble contraire à ces règles, arrête-toi et explique pourquoi.

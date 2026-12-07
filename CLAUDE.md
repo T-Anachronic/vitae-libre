@@ -23,3 +23,8 @@ Mes règles globales (~/.claude/CLAUDE.md) s'appliquent aussi.
 - Les fichiers de référence (CONTEXTE, CLAUDE.md, README) sont mis à jour en fin de phase, avec un seul résumé validé avant d'écrire (R11, R12).
 - Je ne sors jamais de ce dossier sans accord.
 - Je termine chaque réponse par la prochaine action concrète pour toi.
+
+## Repères
+- Dépôt : github.com/T-Anachronic/vitae-libre, branche main.
+- Lancer la page de test : `npm run dev`. Vérifier la compilation : `npm run build`.
+- Les prompts Copilot précisent toujours de travailler dans le dossier principal, pas dans une copie isolée.
