@@ -14,13 +14,14 @@ Un éditeur de CV par blocs, libre et open source, qui tourne entièrement dans 
 
 ## 3. Périmètre
 ### V1 (ce qu'on construit maintenant) : CV uniquement
-1. Éditeur par blocs : Identité, Titre/Accroche, Expériences, Formations, Compétences, Langues, Centres d'intérêt, Bloc libre.
+1. Éditeur par blocs, 14 types : Identité, Titre/Accroche, Expériences professionnelles, Expériences associatives, Formations, Diplômes complémentaires, Compétences, Compétences informatiques, Atouts/savoir-être, Langues, Réalisations/distinctions, Références, Centres d'intérêt, Bloc libre.
 2. Ajouter, supprimer, dupliquer, réordonner les blocs (glisser-déposer + boutons haut/bas pour l'accessibilité).
-3. Aperçu A4 en direct, 2 modèles de mise en page (sobre / moderne), couleur principale réglable.
-4. Sauvegarde automatique dans le navigateur.
+3. Aperçu A4 en direct. 4 modèles à grandes zones (Latérale gauche, Latérale droite, Une colonne, Bandeau + deux colonnes) : un bloc glissé dans une zone prend sa largeur et sa forme. Panneau Mise en page (police incluse, tailles, couleurs, espacements, en-tête, titres, dates). Alerte de débordement de la page A4.
+4. Sauvegarde automatique de plusieurs CV dans le navigateur, et page « Mes CV » (états En cours, Terminé, Exporté, Archivé ; ouvrir, dupliquer, renommer, archiver, supprimer).
 5. Export : PDF, Word (.docx), fichier projet `.json` (format ouvert, réimportable).
 6. Import : fichier projet `.json` (fidèle) ; `.docx` et `.pdf` (récupération du texte rangé dans des blocs, mise en page à refaire).
 7. Interface en français.
+8. Informations personnelles avec une case Visible par champ, et photo de profil locale (fichier ou caméra, recadrage).
 
 ### Hors V1 (plus tard)
 - V2 : présentations par blocs + export PowerPoint (.pptx).
@@ -28,6 +29,7 @@ Un éditeur de CV par blocs, libre et open source, qui tourne entièrement dans 
 
 ### Jamais
 - Serveur qui reçoit les fichiers, compte utilisateur, publicité, traceurs, version payante.
+- Photo générée par IA, offres d'emploi, logos chargés depuis internet (tout ce qui demande un serveur).
 
 ## 4. Décisions verrouillées
 | # | Décision |
@@ -75,8 +77,8 @@ Un éditeur de CV par blocs, libre et open source, qui tourne entièrement dans 
 | Phase | Contenu | Test de fin |
 |---|---|---|
 | 0 | Dossier, Git, dépôt GitHub public, licence AGPL-3.0, README, CLAUDE.md, `.github/copilot-instructions.md`, squelette Vite qui s'affiche. | La page « Vitae Libre » s'ouvre dans le navigateur. |
-| 1 | Éditeur par blocs : ajouter, supprimer, réordonner, modifier ; aperçu A4 ; sauvegarde auto. | Je crée mon CV, je ferme, je rouvre : tout est là. |
-| 2 | Modèles (2) + couleur ; export PDF et Word ; export/import `.json`. | J'ouvre le PDF et le .docx exportés, ils sont propres. |
+| 1 | Structure des données (zones, plusieurs CV), barre d'outils, 14 blocs, informations avec Visible, modèle Latérale gauche avec glisser-déposer entre zones, aperçu A4, sauvegarde auto, page Mes CV simple. | Je crée deux CV, je ferme, je rouvre : tout est là. |
+| 2 | 3 autres modèles, Mise en page, photo, alerte de débordement et page 2, exports PDF, Word et `.json`, import `.json`, état Exporté automatique, filtres de Mes CV. | J'ouvre le PDF et le .docx exportés, ils sont propres. |
 | 3 | Import `.docx` et `.pdf` → blocs. | J'importe un ancien CV, le texte arrive dans les bons blocs (à peu près). |
 | 4 | Mise en ligne GitHub Pages, page d'aide simple, lien de retours pour les testeurs. | Un proche ouvre le lien sur son ordinateur et fait un CV. |
 | 5 | Retours des proches → corrections → version 1.0. | Liste des retours traitée. |
@@ -90,3 +92,4 @@ Un éditeur de CV par blocs, libre et open source, qui tourne entièrement dans 
 - 07/12/2026 : OpenResume évalué et écarté (dernier commit en 10/2024, rubriques fixes, traceur Vercel) ; sert seulement d'inspiration pour l'import PDF en Phase 3, sans copie de code.
 - 07/12/2026 : pile technique confirmée ; export PDF par impression navigateur.
 - 07/12/2026 : Copilot a travaillé dans une copie isolée ; squelette rapatrié par Claude Code, règle ajoutée en §6.
+- 07/12/2026 : maquette validée (https://claude.ai/artifact/2wKWUdjSubjpLW7BVpH75v), modèles à zones, page Mes CV, phases 1 et 2 redécoupées.
