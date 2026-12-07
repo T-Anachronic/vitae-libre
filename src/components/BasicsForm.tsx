@@ -1,4 +1,7 @@
-import type { Basics, VisibleField } from '../model/types'
+import { useState } from 'react'
+import { isValidBirthAge, isValidIsoDate } from '../model/dates'
+import type { Basics, CvLanguage, VisibleField } from '../model/types'
+import { DatePicker } from './DatePicker'
 
 type BasicsKey = Exclude<keyof Basics, 'photo'>
 
@@ -15,9 +18,10 @@ const fields: { key: BasicsKey; label: string }[] = [
   { key: 'custom', label: 'Champ libre' },
 ]
 
-export function BasicsForm({ basics, onChange }: {
-  basics: Basics; onChange: (partial: Partial<Basics>) => void
+export function BasicsForm({ basics, language, onChange }: {
+  basics: Basics; language: CvLanguage; onChange: (partial: Partial<Basics>) => void
 }) {
+  const [birthMode, setBirthMode] = useState<'date' | 'age'>(() => basics.birthDate.value.startsWith('age:') ? 'age' : 'date')
   function update(key: BasicsKey, field: VisibleField) {
     onChange({ [key]: field })
   }
@@ -25,7 +29,29 @@ export function BasicsForm({ basics, onChange }: {
   return (
     <div className="basics-form">
       <p>Coche « Visible » pour afficher le champ sur le CV.</p>
-      {fields.map(({ key, label }) => (
+      {fields.map(({ key, label }) => key === 'birthDate' ? (
+        <div className="birth-field" key={key}>
+          <div className="birth-heading"><span>{label}</span>
+            <label className="check-field"><input type="checkbox" aria-label={`Visible : ${label}`} checked={basics.birthDate.visible}
+              onChange={(event) => update('birthDate', { ...basics.birthDate, visible: event.target.checked })} />Visible</label>
+          </div>
+          <fieldset className="birth-mode"><legend className="visually-hidden">Format de la naissance</legend>
+            <label><input type="radio" name="birth-mode" checked={birthMode === 'date'} onChange={() => setBirthMode('date')} /> Date</label>
+            <label><input type="radio" name="birth-mode" checked={birthMode === 'age'} onChange={() => setBirthMode('age')} /> Âge seulement</label>
+          </fieldset>
+          {birthMode === 'date' ? <DatePicker label="Date de naissance" value={basics.birthDate.value} language={language}
+            onChange={(value) => update('birthDate', { ...basics.birthDate, value })} /> :
+            <label className="form-field">Âge
+              <input type="number" min="16" max="99" step="1"
+                value={basics.birthDate.value.startsWith('age:') ? basics.birthDate.value.slice(4) : ''}
+                aria-invalid={!isValidBirthAge(basics.birthDate.value)}
+                onChange={(event) => update('birthDate', { ...basics.birthDate, value: event.target.value ? `age:${event.target.value}` : '' })} />
+            </label>}
+          {!isValidBirthAge(basics.birthDate.value) && <p className="date-error" role="alert">L’âge doit être compris entre 16 et 99 ans.</p>}
+          {basics.birthDate.value && !isValidIsoDate(basics.birthDate.value) && !basics.birthDate.value.startsWith('age:') &&
+            <p>Valeur existante : {basics.birthDate.value}</p>}
+        </div>
+      ) : (
         <div className="basics-row" key={key}>
           <label className="form-field">
             {label}

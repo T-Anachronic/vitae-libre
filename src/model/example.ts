@@ -56,6 +56,6 @@ export function createExampleCv(language: CvLanguage): Cv {
       description: richTextFromPlain('Organisation et coordination.'),
     })
   }
-  cv.blocks = [cv.blocks[0], summary, experience, education, skills]
+  cv.blocks = [createBlock('identity', 'side'), summary, experience, education, skills]
   return cv
 }

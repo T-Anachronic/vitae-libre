@@ -13,6 +13,7 @@ afterEach(() => vi.useRealTimers())
 
 function withExperience(): Cv {
   const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
+  cv.blocks.push(createBlock('identity', 'side'), createBlock('summary', 'main'))
   const experience = createBlock('experience', 'main')
   if (experience.type !== 'experience') throw new Error('Type de bloc incorrect')
   experience.items.push({
@@ -106,12 +107,12 @@ describe('Modèle de CV', () => {
     expect(cv.basics.name.value).toBe('')
   })
 
-  it('crée un CV vide avec les blocs, champs et dates attendus', () => {
+  it('crée un CV sans bloc avec les champs et dates attendus', () => {
     const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
     expect(cv).toMatchObject({
       schemaVersion: 1, name: 'Mon CV', status: 'en-cours', templateId: 'lateral-gauche',
       basics: { name: { value: '', visible: true }, photo: { dataUrl: null, visible: true } },
-      blocks: [{ type: 'identity', zone: 'side' }, { type: 'summary', zone: 'main', text: emptyRichText() }],
+      blocks: [],
     })
     expect(new Date(cv.createdAt).toISOString()).toBe(cv.createdAt)
     expect(cv.updatedAt).toBe(cv.createdAt)
@@ -133,7 +134,7 @@ describe('Modèle de CV', () => {
     const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
     expect(addBlock(cv, 'skills').blocks.at(-1)).toMatchObject({ type: 'skills', zone: 'side' })
     expect(addBlock(cv, 'skills', 'main').blocks.at(-1)).toMatchObject({ type: 'skills', zone: 'main' })
-    expect(cv.blocks).toHaveLength(2)
+    expect(cv.blocks).toHaveLength(0)
   })
 
   it('supprime uniquement le bloc demandé', () => {
@@ -192,6 +193,7 @@ describe('Modèle de CV', () => {
 
   it('déplace un bloc à la position demandée dans une zone, y compris sa zone actuelle', () => {
     const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
+    cv.blocks.push(createBlock('identity', 'side'), createBlock('summary', 'main'))
     const first = createBlock('skills', 'side')
     const second = createBlock('languages', 'side')
     cv.blocks.push(first, second)

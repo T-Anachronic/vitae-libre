@@ -90,7 +90,7 @@ function CvRow({ cv, change }: { cv: Cv; change: (operation: () => Promise<void>
 
 function CvTable({ cvs, change }: { cvs: Cv[]; change: (operation: () => Promise<void>) => void }) {
   return <div className="table-scroll"><table className="cv-table"><thead><tr>
-    <th>Modèle</th><th>Nom</th><th>État</th><th>Modèle</th><th>Langue</th><th>Modification</th><th>Actions</th>
+    <th><span className="visually-hidden">Aperçu</span></th><th>Nom</th><th>État</th><th>Modèle</th><th>Langue</th><th>Modification</th><th>Actions</th>
   </tr></thead><tbody>{cvs.map((cv) => <CvRow key={cv.id} cv={cv} change={change} />)}</tbody></table></div>
 }
 
@@ -119,7 +119,7 @@ export function CvList({ message }: { message: string }) {
   const archived = cvs.filter((cv) => cv.status === 'archive')
   return <main className="cv-list-page">
     <header className="list-heading"><div><h1>Mes CV</h1><p>Tous tes CV, enregistrés dans ce navigateur.</p></div>
-      <button type="button" className="primary-button" onClick={() => setDialog(true)}>+ Nouveau CV</button></header>
+      {!loading && cvs.length > 0 && <button type="button" className="primary-button" onClick={() => setDialog(true)}>+ Nouveau CV</button>}</header>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="list-error">{error}</p>}
     {loading ? <p>Chargement…</p> : cvs.length === 0 ? <div className="empty-cvs"><h2>Crée ton premier CV</h2>

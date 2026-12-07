@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createEmptyCv, normalizeCv } from './cv'
+import { createBlock, createEmptyCv, normalizeCv } from './cv'
 import { createExampleCv } from './example'
 import { richTextToPlain } from './richText'
 
@@ -7,7 +7,7 @@ describe('Création et lecture des CV', () => {
   it('utilise le modèle et la langue choisis, avec leurs zones', () => {
     const cv = createEmptyCv('CV', 'bandeau-deux-colonnes', 'en')
     expect(cv).toMatchObject({ templateId: 'bandeau-deux-colonnes', language: 'en', layout: { columnSplit: 50 } })
-    expect(cv.blocks.map((block) => block.zone)).toEqual(['header', 'col1'])
+    expect(cv.blocks).toEqual([])
     expect(createExampleCv('en').language).toBe('en')
   })
 
@@ -44,7 +44,8 @@ describe('Création et lecture des CV', () => {
     expect(normalizeCv({ ...cv, schemaVersion: 2 })).toBeNull()
     expect(normalizeCv({ ...cv, templateId: 'inconnu' })).toBeNull()
     expect(normalizeCv({ ...cv, blocks: [{ id: 'x', type: 'inconnu' }] })).toBeNull()
-    expect(normalizeCv({ ...cv, blocks: [cv.blocks[0], cv.blocks[0]] })).toBeNull()
+    const block = createBlock('identity', 'side')
+    expect(normalizeCv({ ...cv, blocks: [block, block] })).toBeNull()
     expect(normalizeCv({ ...cv, basics: { name: { value: 42 } } })).toBeNull()
   })
 })

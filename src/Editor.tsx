@@ -3,6 +3,7 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useS
 import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { moveItem } from './model/cv'
+import { isValidBirthAge } from './model/dates'
 import { blockLabels } from './model/labels'
 import { templates } from './model/templates'
 import type { Basics, Block, BlockType, Cv, ZoneId } from './model/types'
@@ -18,13 +19,14 @@ import { blockHasInvalidPeriod } from './components/dateValidation'
 import { useAutoSave } from './state/useAutoSave'
 import './App.css'
 
-type Panel = 'models' | 'blocks' | 'information' | 'layout' | 'photo'
+type Panel = 'models' | 'blocks' | 'information' | 'layout' | 'photo' | 'import'
 const panels: { id: Panel; label: string; icon: IconName }[] = [
   { id: 'models', label: 'Modèles', icon: 'models' },
   { id: 'blocks', label: 'Blocs', icon: 'blocks' },
-  { id: 'information', label: 'Informations', icon: 'information' },
   { id: 'layout', label: 'Mise en page', icon: 'layout' },
   { id: 'photo', label: 'Photo', icon: 'photo' },
+  { id: 'import', label: 'Importer', icon: 'import' },
+  { id: 'information', label: 'Mes infos', icon: 'information' },
 ]
 
 function Editor({ initialCv, setNavigationGuard, unavailable }: {
@@ -42,6 +44,11 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
   const [active, setActive] = useState<DragSource | null>(null)
   const [target, setTarget] = useState<DropTarget | null>(null)
   const [draft, setDraft] = useState<Cv | null>(null)
+  const [savedNotice, setSavedNotice] = useState<Cv | null>(null)
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const currentCvRef = useRef(cv)
+  useLayoutEffect(() => { currentCvRef.current = cv }, [cv])
+  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current) }, [])
   const pageRef = useRef<HTMLDivElement>(null)
   const selectedButtonRef = useRef<HTMLButtonElement>(null)
   const closeEditorRef = useRef<HTMLButtonElement>(null)
@@ -101,6 +108,7 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
   function saveDraft() {
     if (!dirty || !draft) return
     if (draftBlock && blockHasInvalidPeriod(draftBlock)) return
+    if ((panel === 'information' || editingBlock?.type === 'identity') && !isValidBirthAge(draft.basics.birthDate.value)) return
     if (panel === 'information') {
       dispatchCv({ type: 'updateBasics', basics: draft.basics })
       setPanel('blocks')
@@ -110,6 +118,17 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
       dispatchCv({ type: 'closeEditor' })
     } else return
     setDraft(null)
+  }
+
+  async function saveNow() {
+    if (unavailable) return
+    if (noticeTimer.current) clearTimeout(noticeTimer.current)
+    setSavedNotice(null)
+    const snapshot = currentCvRef.current
+    if (await flush() && currentCvRef.current === snapshot) {
+      setSavedNotice(snapshot)
+      noticeTimer.current = setTimeout(() => setSavedNotice(null), 2000)
+    }
   }
 
   function switchPanel(next: Panel) {
@@ -152,6 +171,13 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        if (event.defaultPrevented) return
+        event.preventDefault()
+        if (editingBlockId) saveDraft()
+        else void saveNow()
+        return
+      }
       if (event.key !== 'Escape' || active || event.defaultPrevented) return
       if (editingBlockId) dispatch({ type: 'closeEditor' })
       else if (panel === 'information') switchPanel('blocks')
@@ -170,6 +196,10 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
     else if (previousEditingRef.current && selectedBlockId) selectedButtonRef.current?.focus()
     previousEditingRef.current = editingBlockId
   }, [editingBlockId, selectedBlockId])
+
+  const nameParts = cv.basics.name.value.trim().split(/\s+/).filter(Boolean)
+  const initials = nameParts.length ? [nameParts[0], ...(nameParts.length > 1 ? [nameParts[nameParts.length - 1]] : [])]
+    .map((part) => Array.from(part)[0].toLocaleUpperCase('fr-FR')).join('') : ''
 
   function handleDragStart(event: DragStartEvent) {
     setActive(event.active.data.current as DragSource)
@@ -206,7 +236,7 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
       }}>
       <div className="app">
         <header className="app-header">
-          <div className="brand"><a href="#/">← Mes CV</a><strong>Vitae Libre</strong>
+          <div className="brand"><a href="#/">← Mes CV</a>
             {renaming ? <form onSubmit={(event) => {
               event.preventDefault()
               if (name.trim()) dispatchCv({ type: 'rename', name: name.trim() })
@@ -220,8 +250,8 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
           <div className="header-actions">
             {!unavailable && <span className={`save-status ${status}`} role="status">{status === 'saving' ? 'Enregistrement…' :
               status === 'failed' ? <>Échec de l'enregistrement <button type="button" onClick={retry}>Réessayer</button></> :
-                `✓ Enregistré à ${savedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}</span>}
-            <span className="future-action"><button type="button" disabled>Importer</button><small>Phase 2</small></span>
+                savedNotice === cv ? 'Enregistré ✓' : `✓ Enregistré à ${savedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}</span>}
+            <button type="button" className="save-editor header-save" disabled={unavailable} onClick={() => { void saveNow() }}>Enregistrer</button>
             <span className="future-action"><button type="button" disabled>Exporter</button><small>Phase 2</small></span>
           </div>
         </header>
@@ -229,8 +259,10 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
           <nav className="toolbar" aria-label="Outils de l’éditeur">
             {panels.map((item) => (
               <button key={item.id} type="button" className={`toolbar-button${panel === item.id ? ' active' : ''}`}
+                data-information={item.id === 'information' ? 'true' : undefined}
                 aria-current={panel === item.id ? 'page' : undefined} onClick={() => switchPanel(item.id)}>
-                <Icon name={item.icon} /><span>{item.label}</span>
+                {item.id === 'information' ? <span className="account-avatar" aria-hidden="true">{initials || <Icon name="information" />}</span> : <Icon name={item.icon} />}
+                <span>{item.label}</span>
               </button>
             ))}
           </nav>
@@ -251,16 +283,16 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
                 }
               }}>
                 <h1>Informations personnelles</h1>
-                <BasicsForm basics={draft.basics} onChange={updateBasics} />
+                <BasicsForm basics={draft.basics} language={cv.language} onChange={updateBasics} />
                 <div className="editing-footer">
                   <button type="button" className="cancel-editor" onClick={() => switchPanel('blocks')}>Annuler</button>
-                  <button type="submit" className="save-editor" disabled={!dirty}>Enregistrer</button>
+                  <button type="submit" className="save-editor" disabled={!dirty || !isValidBirthAge(draft.basics.birthDate.value)}>Enregistrer</button>
                 </div>
               </form>
             ) : (
               <div className="coming-soon">
                 <h1>{panels.find((item) => item.id === panel)?.label}</h1>
-                <p>Arrive bientôt · Phase 2</p>
+                <p>{panel === 'import' ? 'Importer un CV (.json, Word ou PDF) arrive en Phase 2' : 'Arrive bientôt · Phase 2'}</p>
               </div>
             )}
           </section>
@@ -282,7 +314,7 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
               </div>
             </div>
           </main>
-          {editingBlock && draftBlock && draft && <EditorPanel key={editingBlock.id} block={draftBlock} basics={draft.basics}
+          {editingBlock && draftBlock && draft && <EditorPanel key={editingBlock.id} block={draftBlock} basics={draft.basics} language={cv.language}
             zone={zoneLabel(cv, editingBlock.zone)} dirty={Boolean(dirty)} closeRef={closeEditorRef}
             onClose={() => dispatch({ type: 'closeEditor' })} onSave={saveDraft}
             onBlockChange={(block: Block) => updateDraft({ type: 'update', block })}

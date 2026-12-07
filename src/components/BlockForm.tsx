@@ -4,7 +4,7 @@ import type { DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { formatPeriod } from '../model/dates'
-import type { Basics, Block, EducationItem, ExperienceItem, ReferenceItem, SimpleItem } from '../model/types'
+import type { Basics, Block, CvLanguage, EducationItem, ExperienceItem, ReferenceItem, SimpleItem } from '../model/types'
 import type { CvAction } from '../state/cvReducer'
 import { BasicsForm } from './BasicsForm'
 import { invalidPeriod } from './dateValidation'
@@ -30,13 +30,13 @@ function itemName(item: Item): string {
   return item.name
 }
 
-function itemDetails(item: Item): string {
-  if ('position' in item) return [item.organization, formatPeriod(item.startDate, item.endDate, item.current)].filter(Boolean).join(' · ')
-  if ('degree' in item) return [item.institution, formatPeriod(item.startDate, item.endDate)].filter(Boolean).join(' · ')
+function itemDetails(item: Item, language: CvLanguage): string {
+  if ('position' in item) return [item.organization, formatPeriod(item.startDate, item.endDate, item.current, language)].filter(Boolean).join(' · ')
+  if ('degree' in item) return [item.institution, formatPeriod(item.startDate, item.endDate, false, language)].filter(Boolean).join(' · ')
   return ''
 }
 
-function ItemFields({ item, onChange, autoFocus }: { item: Item; onChange: (item: Item) => void; autoFocus: boolean }) {
+function ItemFields({ item, language, onChange, autoFocus }: { item: Item; language: CvLanguage; onChange: (item: Item) => void; autoFocus: boolean }) {
   return (
     <div className="item-fields">
       {'position' in item && <>
@@ -51,10 +51,10 @@ function ItemFields({ item, onChange, autoFocus }: { item: Item; onChange: (item
       {'location' in item && <>
         <TextField label="Lieu" value={item.location} onChange={(location) => onChange({ ...item, location })} />
         <div className="date-fields">
-          <MonthPicker label="Début" value={item.startDate} onChange={(startDate) => onChange({ ...item, startDate })} />
+          <MonthPicker label="Début" language={language} value={item.startDate} onChange={(startDate) => onChange({ ...item, startDate })} />
           {'current' in item && item.current
             ? <div className="month-field"><span className="month-label">Fin</span><span className="month-today">Aujourd'hui</span></div>
-            : <MonthPicker label="Fin" value={item.endDate} onChange={(endDate) => onChange({ ...item, endDate })} />}
+            : <MonthPicker label="Fin" language={language} value={item.endDate} onChange={(endDate) => onChange({ ...item, endDate })} />}
         </div>
         {'current' in item && <label className="check-field">
           <input type="checkbox" checked={item.current} onChange={(event) => onChange({ ...item, current: event.target.checked })} />
@@ -74,13 +74,13 @@ function ItemFields({ item, onChange, autoFocus }: { item: Item; onChange: (item
   )
 }
 
-function SortableItem({ item, index, count, blockId, expanded, autoFocus, onOpen, onItemAction }: {
-  item: Item; index: number; count: number; blockId: string; expanded: boolean; autoFocus: boolean
+function SortableItem({ item, language, index, count, blockId, expanded, autoFocus, onOpen, onItemAction }: {
+  item: Item; language: CvLanguage; index: number; count: number; blockId: string; expanded: boolean; autoFocus: boolean
   onOpen: () => void; onItemAction: (action: ItemAction) => string | undefined
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id })
   const name = itemName(item).trim() || 'Nouvel élément'
-  const details = itemDetails(item)
+  const details = itemDetails(item, language)
   return (
     <div className="item-card" ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? .4 : 1 }}>
       <div className="item-header">
@@ -96,20 +96,20 @@ function SortableItem({ item, index, count, blockId, expanded, autoFocus, onOpen
           if (window.confirm(`Supprimer l'élément « ${name} » ?`)) onItemAction({ type: 'removeItem', blockId, itemId: item.id })
         }}>✕</button>
       </div>
-      {expanded && <ItemFields item={item} autoFocus={autoFocus} onChange={(updated) => onItemAction({ type: 'updateItem', blockId, item: updated })} />}
+      {expanded && <ItemFields item={item} language={language} autoFocus={autoFocus} onChange={(updated) => onItemAction({ type: 'updateItem', blockId, item: updated })} />}
     </div>
   )
 }
 
-export function BlockForm({ block, basics, openItemId, focusItemId, onOpenItem, onBlockChange, onBasicsChange, onItemAction, onReorder }: {
-  block: Block; basics: Basics; openItemId: string | null; focusItemId: string | null; onOpenItem: (id: string | null) => void
+export function BlockForm({ block, basics, language, openItemId, focusItemId, onOpenItem, onBlockChange, onBasicsChange, onItemAction, onReorder }: {
+  block: Block; basics: Basics; language: CvLanguage; openItemId: string | null; focusItemId: string | null; onOpenItem: (id: string | null) => void
   onBlockChange: (block: Block) => void; onBasicsChange: (partial: Partial<Basics>) => void
   onItemAction: (action: ItemAction) => string | undefined; onReorder: (itemId: string, toIndex: number) => void
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
 
-  if (block.type === 'identity') return <BasicsForm basics={basics} onChange={onBasicsChange} />
+  if (block.type === 'identity') return <BasicsForm basics={basics} language={language} onChange={onBasicsChange} />
   if ('text' in block) return <Suspense fallback={<p>Chargement de l’éditeur…</p>}>
     <RichTextEditor label="Texte" value={block.text} onChange={(text) => onBlockChange({ ...block, text })} />
   </Suspense>
@@ -133,7 +133,7 @@ export function BlockForm({ block, basics, openItemId, focusItemId, onOpenItem, 
         },
       }}>
         <SortableContext items={block.items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
-          {block.items.map((item, index) => <SortableItem key={item.id} item={item} index={index} count={block.items.length} blockId={block.id}
+          {block.items.map((item, index) => <SortableItem key={item.id} item={item} language={language} index={index} count={block.items.length} blockId={block.id}
             expanded={openItemId === item.id} autoFocus={focusItemId === item.id} onOpen={() => onOpenItem(openItemId === item.id ? null : item.id)}
             onItemAction={onItemAction} />)}
         </SortableContext>

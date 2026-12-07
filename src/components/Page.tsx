@@ -12,16 +12,17 @@ import { zoneLabel } from './pageUtils'
 import type { DragSource, DropTarget } from './pageUtils'
 import { BlockContent } from './BlockContent'
 
-export type IconName = 'models' | 'blocks' | 'information' | 'layout' | 'photo' | 'plus' |
+export type IconName = 'models' | 'blocks' | 'information' | 'layout' | 'photo' | 'import' | 'plus' |
   'edit' | 'brush' | 'up' | 'down' | 'visible' | 'hidden' | 'duplicate' | 'delete'
 
 export function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
     models: <><rect x="3" y="3" width="7" height="8" rx="1" /><rect x="14" y="3" width="7" height="8" rx="1" /><rect x="3" y="15" width="7" height="6" rx="1" /><rect x="14" y="15" width="7" height="6" rx="1" /></>,
     blocks: <><rect x="3" y="4" width="18" height="4" rx="1" /><rect x="3" y="10" width="18" height="4" rx="1" /><rect x="3" y="16" width="18" height="4" rx="1" /></>,
-    information: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
+    information: <><circle cx="12" cy="8" r="3" /><path d="M5 20c0-4 3-6 7-6s7 2 7 6" /></>,
     layout: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M9 9h12" /></>,
     photo: <><rect x="3" y="5" width="18" height="15" rx="2" /><circle cx="12" cy="12" r="3" /><path d="M8 5l1-2h6l1 2" /></>,
+    import: <><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4" /></>,
     plus: <path d="M12 5v14M5 12h14" />,
     edit: <><path d="M4 20l4-.8L20 7l-3-3L4.8 16 4 20ZM14 7l3 3" /></>,
     brush: <><path d="M14 13 20 4l-2-1-8 8M10 11l4 2M10 11c-2 0-3 2-3 4 0 2-1 3-3 3 2 2 7 3 9-1 1-2 1-3 1-4" /></>,
@@ -165,7 +166,7 @@ export function PageZone({ zone, cv, selectedBlockId, selectedButtonRef, pageRef
   return (
     <section ref={setNodeRef} className={`page-zone zone-${zone}${isOver ? ' zone-over' : ''}`} aria-label={zoneLabel(cv, zone)}>
       <div className="zone-content">
-        {blocks.length === 0 && <p className="empty-zone">Zone vide : ajoute un bloc depuis la bibliothèque</p>}
+        {blocks.length === 0 && <p className="empty-zone">Glisse un bloc ici</p>}
         <SortableContext items={blocks.map((block) => block.id)} strategy={verticalListSortingStrategy}>
           {blocks.map((block, index) => {
             const slot = blocks.slice(0, index).filter((item) => item.id !== activeId).length

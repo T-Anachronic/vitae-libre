@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareDates, formatDate, formatPeriod, isValidDate } from './dates'
+import { compareDates, formatBirthDate, formatDate, formatPeriod, isValidBirthAge, isValidDate, isValidIsoDate } from './dates'
 
 describe('Dates partielles', () => {
   it('accepte uniquement une année ou une année et un mois valides', () => {
@@ -28,5 +28,30 @@ describe('Dates partielles', () => {
     expect(compareDates('', '2020')).toBeLessThan(0)
     expect(compareDates('', '')).toBe(0)
     expect(compareDates('invalide', '')).toBe(0)
+  })
+
+  it('formate les périodes en anglais', () => {
+    expect(formatDate('2022-03', 'en')).toBe('Mar 2022')
+    expect(formatPeriod('2022-03', '', true, 'en')).toBe('Mar 2022 – Present')
+    expect(formatPeriod('2019', '2021', false, 'en')).toBe('2019 – 2021')
+  })
+
+  it('valide les dates complètes et respecte les années bissextiles', () => {
+    for (const date of ['1990-03-12', '2000-02-29', '0001-01-01']) expect(isValidIsoDate(date)).toBe(true)
+    for (const date of ['', '1900-02-29', '2023-02-29', '2024-13-01', '2024-04-31', '0000-01-01', '2024-1-01']) {
+      expect(isValidIsoDate(date)).toBe(false)
+    }
+  })
+
+  it('formate la naissance et préserve le texte libre historique', () => {
+    expect(formatBirthDate('1990-03-12', 'fr')).toBe('12 mars 1990')
+    expect(formatBirthDate('1990-03-12', 'en')).toBe('12 March 1990')
+    expect(formatBirthDate('age:35', 'fr')).toBe('35 ans')
+    expect(formatBirthDate('age:35', 'en')).toBe('35 years old')
+    expect(formatBirthDate('35 ans environ', 'en')).toBe('35 ans environ')
+    expect(isValidBirthAge('age:15')).toBe(false)
+    expect(isValidBirthAge('age:100')).toBe(false)
+    expect(isValidBirthAge('age:16')).toBe(true)
+    expect(isValidBirthAge('age:99')).toBe(true)
   })
 })

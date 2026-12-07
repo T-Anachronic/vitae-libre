@@ -168,7 +168,7 @@ export function createEmptyCv(name: string, templateId: TemplateId, language: Cv
     createdAt: now,
     updatedAt: now,
     basics: emptyBasics(),
-    blocks: [createBlock('identity', templates[templateId].defaultZones.identity), createBlock('summary', templates[templateId].defaultZones.summary)],
+    blocks: [],
   }
 }
 
