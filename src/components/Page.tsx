@@ -8,8 +8,9 @@ import { defaultLayout } from '../model/cv'
 import { blockLabels } from '../model/labels'
 import type { Block, BlockType, Cv, ZoneId } from '../model/types'
 import type { CvAction } from '../state/cvReducer'
-import { blockPreview, zoneLabel } from './pageUtils'
+import { zoneLabel } from './pageUtils'
 import type { DragSource, DropTarget } from './pageUtils'
+import { BlockContent } from './BlockContent'
 
 export type IconName = 'models' | 'blocks' | 'information' | 'layout' | 'photo' | 'plus' |
   'edit' | 'brush' | 'up' | 'down' | 'visible' | 'hidden' | 'duplicate' | 'delete'
@@ -137,25 +138,18 @@ function SortableBlock({ block, cv, index, count, selected, dragging, editing, s
     id: block.id,
     data: { kind: 'block', blockId: block.id, zone: block.zone, title: block.title } satisfies DragSource,
   })
-  const preview = blockPreview(block, cv)
   return (
     <div className={`page-block-wrap${selected && !dragging ? index === 0 ? ' menu-below' : ' menu-above' : ''}`} ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition: dragging ? transition : undefined, opacity: isDragging ? 0.3 : 1 }}>
       {selected && !dragging && <FloatingActions block={block} index={index} count={count} editing={editing} buttonRef={buttonRef} pageRef={pageRef} dispatch={dispatch} />}
-      <button type="button" ref={(node) => { buttonRef.current = node; if (selected) selectedButtonRef.current = node; setActivatorNodeRef(node) }}
-        {...attributes} {...listeners} data-block-id={block.id} data-zone={block.zone}
-        className={`page-block${selected ? ' selected' : ''}${!block.visible ? ' muted' : ''}`}
-        aria-pressed={selected}
-        onClick={() => dispatch({ type: 'select', blockId: block.id })}
-        onDoubleClick={() => dispatch({ type: 'openEditor', blockId: block.id })}>
-        <strong>{block.title}</strong>
-        {preview.length === 0
-          ? <span className="block-empty">Vide : clique sur ✎ pour remplir</span>
-          : <span className={'text' in block ? 'block-text-preview' : 'block-preview'}>
-            {preview.slice(0, 4).map((line, lineIndex) => <span key={lineIndex}>{line}</span>)}
-            {preview.length > 4 && <span>+ {preview.length - 4} autres</span>}
-          </span>}
-        {!block.visible && <span>masqué</span>}
-      </button>
+      <div className={`page-block-shell${!block.visible ? ' muted' : ''}`}>
+        <button type="button" ref={(node) => { buttonRef.current = node; if (selected) selectedButtonRef.current = node; setActivatorNodeRef(node) }}
+          {...attributes} {...listeners} data-block-id={block.id} data-zone={block.zone}
+          className={`page-block${selected ? ' selected' : ''}`}
+          aria-label={`Bloc ${block.title}`} aria-describedby={`content-${block.id}`} aria-pressed={selected}
+          onClick={() => dispatch({ type: 'select', blockId: block.id })}
+          onDoubleClick={() => dispatch({ type: 'openEditor', blockId: block.id })} />
+        <div className="page-block-content" id={`content-${block.id}`}><BlockContent block={block} cv={cv} /></div>
+      </div>
     </div>
   )
 }

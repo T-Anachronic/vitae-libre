@@ -3,6 +3,7 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useS
 import type { DragEndEvent, DragMoveEvent, DragStartEvent } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { createExampleCv } from './model/example'
+import { moveItem } from './model/cv'
 import { blockLabels } from './model/labels'
 import { templates } from './model/templates'
 import type { Basics, Block, BlockType, Cv, ZoneId } from './model/types'
@@ -14,6 +15,7 @@ import type { IconName } from './components/Page'
 import type { DragSource, DropTarget } from './components/pageUtils'
 import { BasicsForm } from './components/BasicsForm'
 import { EditorPanel } from './components/EditorPanel'
+import { blockHasInvalidPeriod } from './components/dateValidation'
 import './App.css'
 
 type Panel = 'models' | 'blocks' | 'information' | 'layout' | 'photo'
@@ -82,6 +84,7 @@ function App() {
 
   function saveDraft() {
     if (!dirty || !draft) return
+    if (draftBlock && blockHasInvalidPeriod(draftBlock)) return
     if (panel === 'information') {
       dispatchCv({ type: 'updateBasics', basics: draft.basics })
       setPanel('blocks')
@@ -120,9 +123,20 @@ function App() {
     updateDraft({ type: 'updateBasics', basics })
   }
 
+  function reorderItem(itemId: string, toIndex: number) {
+    if (!draft || !draftBlock || !('items' in draftBlock)) throw new Error('Brouillon introuvable.')
+    const from = draftBlock.items.findIndex((item) => item.id === itemId)
+    if (from < 0 || toIndex < 0 || toIndex >= draftBlock.items.length) throw new Error('Position d’élément invalide.')
+    let updated = draft
+    for (let index = from; index !== toIndex; index += from < toIndex ? 1 : -1) {
+      updated = moveItem(updated, draftBlock.id, itemId, from < toIndex ? 'down' : 'up')
+    }
+    setDraft(updated)
+  }
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || active) return
+      if (event.key !== 'Escape' || active || event.defaultPrevented) return
       if (editingBlockId) dispatch({ type: 'closeEditor' })
       else if (panel === 'information') switchPanel('blocks')
       else dispatch({ type: 'select', blockId: null })
@@ -232,7 +246,7 @@ function App() {
                     ? `${cv.layout.headerHeight}% ${100 - cv.layout.headerHeight}%` : 'minmax(0, 1fr)',
                 }}
                 onClick={(event) => {
-                  if (event.target instanceof Element && !event.target.closest('button, [role="separator"]')) dispatch({ type: 'select', blockId: null })
+                  if (event.target instanceof Element && !event.target.closest('button, a, [role="separator"]')) dispatch({ type: 'select', blockId: null })
                 }}>
                 {template.zones.map((zone) => <PageZone key={zone.id} zone={zone.id} cv={cv} selectedBlockId={selectedBlockId} selectedButtonRef={selectedButtonRef} pageRef={pageRef} editing={!!editingBlock} active={active} target={target} dispatch={dispatch} />)}
                 {cv.templateId !== 'une-colonne' && <ZoneSeparator axis="columnSplit" cv={cv} pageRef={pageRef} dispatch={dispatch} />}
@@ -240,11 +254,11 @@ function App() {
               </div>
             </div>
           </main>
-          {editingBlock && draftBlock && draft && <EditorPanel block={draftBlock} basics={draft.basics}
+          {editingBlock && draftBlock && draft && <EditorPanel key={editingBlock.id} block={draftBlock} basics={draft.basics}
             zone={zoneLabel(cv, editingBlock.zone)} dirty={Boolean(dirty)} closeRef={closeEditorRef}
             onClose={() => dispatch({ type: 'closeEditor' })} onSave={saveDraft}
             onBlockChange={(block: Block) => updateDraft({ type: 'update', block })}
-            onBasicsChange={updateBasics} onItemAction={updateDraft} />}
+            onBasicsChange={updateBasics} onItemAction={updateDraft} onReorder={reorderItem} />}
         </div>
       </div>
       <DragOverlay dropAnimation={null}>

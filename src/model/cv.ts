@@ -1,5 +1,6 @@
 import { blockLabels } from './labels'
 import { templates } from './templates'
+import { emptyRichText } from './richText'
 import type { Basics, Block, BlockType, Cv, CvLayout, CvStatus, EducationItem, ExperienceItem, ReferenceItem, SimpleItem, TemplateId, VisibleField, ZoneId } from './types'
 
 export type BlockItem = ExperienceItem | EducationItem | SimpleItem | ReferenceItem
@@ -41,19 +42,19 @@ function emptyItem(type: BlockType, id: string): BlockItem {
   switch (type) {
     case 'experience':
     case 'volunteer':
-      return { id, position: '', organization: '', location: '', startDate: '', endDate: '', current: false, description: '' }
+      return { id, position: '', organization: '', location: '', startDate: '', endDate: '', current: false, description: emptyRichText() }
     case 'education':
     case 'certificates':
-      return { id, degree: '', institution: '', location: '', startDate: '', endDate: '', description: '' }
+      return { id, degree: '', institution: '', location: '', startDate: '', endDate: '', description: emptyRichText() }
     case 'skills':
     case 'computerSkills':
     case 'softSkills':
     case 'languages':
     case 'awards':
     case 'interests':
-      return { id, name: '', level: '', description: '' }
+      return { id, name: '', level: '', description: emptyRichText() }
     case 'references':
-      return { id, name: '', role: '', contact: '', description: '' }
+      return { id, name: '', role: '', contact: '', description: emptyRichText() }
     case 'identity':
     case 'summary':
     case 'free':
@@ -105,6 +106,17 @@ export function removeItem(cv: Cv, blockId: string, itemId: string): Cv {
   return result
 }
 
+export function duplicateItem(cv: Cv, blockId: string, itemId: string): Cv {
+  const { items } = findItems(cv, blockId)
+  const index = findItemIndex(items, itemId)
+  const result = copyCv(cv)
+  const resultItems = findItems(result, blockId).items
+  const duplicate = structuredClone(resultItems[index])
+  duplicate.id = crypto.randomUUID()
+  resultItems.splice(index + 1, 0, duplicate)
+  return result
+}
+
 export function moveItem(cv: Cv, blockId: string, itemId: string, direction: 'up' | 'down'): Cv {
   const { items } = findItems(cv, blockId)
   const index = findItemIndex(items, itemId)
@@ -128,7 +140,7 @@ export function createBlock(type: BlockType, zone: ZoneId): Block {
   switch (type) {
     case 'identity': return { ...base, type }
     case 'summary':
-    case 'free': return { ...base, type, text: '' }
+    case 'free': return { ...base, type, text: emptyRichText() }
     case 'experience':
     case 'volunteer':
     case 'education':

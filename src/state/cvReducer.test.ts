@@ -8,6 +8,22 @@ function initialState(): CvState {
 }
 
 describe('Gestion de l’éditeur', () => {
+  it('duplique un élément sans fermer le panneau', () => {
+    const state = initialState()
+    const block = state.cv.blocks.find((candidate) => candidate.type === 'experience')
+    if (!block || block.type !== 'experience') throw new Error('Bloc expérience introuvable')
+    const opened = cvReducer(state, { type: 'openEditor', blockId: block.id })
+    const result = cvReducer(opened, { type: 'duplicateItem', blockId: block.id, itemId: block.items[0].id })
+    const resultBlock = result.cv.blocks.find((candidate) => candidate.id === block.id)
+    if (!resultBlock || resultBlock.type !== 'experience') throw new Error('Bloc expérience introuvable')
+    expect(resultBlock.items).toHaveLength(2)
+    expect(resultBlock.items[1]).toEqual({ ...block.items[0], id: expect.any(String) })
+    expect(resultBlock.items[1].id).not.toBe(block.items[0].id)
+    expect(result.editingBlockId).toBe(block.id)
+    expect(result.selectedBlockId).toBe(block.id)
+    expect(block.items).toHaveLength(1)
+  })
+
   it('gère les éléments sans fermer le panneau ni changer la sélection', () => {
     const state = initialState()
     const block = state.cv.blocks.find((candidate) => candidate.type === 'experience')

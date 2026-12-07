@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  addBlock, addItem, createBlock, createEmptyCv, createItem, duplicateBlock, duplicateCv, moveBlock, moveItem,
+  addBlock, addItem, createBlock, createEmptyCv, createItem, duplicateBlock, duplicateCv, duplicateItem, moveBlock, moveItem,
   moveBlockToZone, removeBlock, removeItem, renameCv, setStatus, setTemplate, updateBasics, updateBlock, updateItem, defaultLayout, setLayout,
 } from './cv'
 import { blockLabels } from './labels'
 import { templates } from './templates'
 import { createExampleCv } from './example'
+import { emptyRichText, richTextFromPlain } from './richText'
 import type { Block, BlockType, Cv, ZoneId } from './types'
 
 afterEach(() => vi.useRealTimers())
@@ -16,7 +17,7 @@ function withExperience(): Cv {
   if (experience.type !== 'experience') throw new Error('Type de bloc incorrect')
   experience.items.push({
     id: 'element-1', position: 'Poste', organization: 'Structure', location: 'Lyon',
-    startDate: '2020', endDate: '', current: true, description: 'Description',
+    startDate: '2020', endDate: '', current: true, description: richTextFromPlain('Description'),
   })
   cv.blocks.push(experience)
   return cv
@@ -25,10 +26,10 @@ function withExperience(): Cv {
 describe('Modèle de CV', () => {
   it('crée un élément vide adapté à chaque bloc de liste', () => {
     const groups: [BlockType[], object][] = [
-      [['experience', 'volunteer'], { position: '', organization: '', location: '', startDate: '', endDate: '', current: false, description: '' }],
-      [['education', 'certificates'], { degree: '', institution: '', location: '', startDate: '', endDate: '', description: '' }],
-      [['skills', 'computerSkills', 'softSkills', 'languages', 'awards', 'interests'], { name: '', level: '', description: '' }],
-      [['references'], { name: '', role: '', contact: '', description: '' }],
+      [['experience', 'volunteer'], { position: '', organization: '', location: '', startDate: '', endDate: '', current: false, description: emptyRichText() }],
+      [['education', 'certificates'], { degree: '', institution: '', location: '', startDate: '', endDate: '', description: emptyRichText() }],
+      [['skills', 'computerSkills', 'softSkills', 'languages', 'awards', 'interests'], { name: '', level: '', description: emptyRichText() }],
+      [['references'], { name: '', role: '', contact: '', description: emptyRichText() }],
     ]
     for (const [types, fields] of groups) {
       for (const type of types) {
@@ -79,11 +80,13 @@ describe('Modèle de CV', () => {
       () => addItem(cv, cv.blocks[0].id),
       () => updateItem(cv, cv.blocks[1].id, incompatible),
       () => removeItem(cv, cv.blocks[0].id, itemId),
+      () => duplicateItem(cv, cv.blocks[0].id, itemId),
       () => moveItem(cv, cv.blocks[1].id, itemId, 'up'),
     ]) expect(operation).toThrow('Type de bloc incompatible')
     for (const operation of [
       () => updateItem(cv, blockId, { ...incompatible, id: 'absent' }),
       () => removeItem(cv, blockId, 'absent'),
+      () => duplicateItem(cv, blockId, 'absent'),
       () => moveItem(cv, blockId, 'absent', 'down'),
     ]) expect(operation).toThrow('Élément introuvable')
   })
@@ -108,7 +111,7 @@ describe('Modèle de CV', () => {
     expect(cv).toMatchObject({
       schemaVersion: 1, name: 'Mon CV', status: 'en-cours', templateId: 'lateral-gauche',
       basics: { name: { value: '', visible: true }, photo: { dataUrl: null, visible: true } },
-      blocks: [{ type: 'identity', zone: 'side' }, { type: 'summary', zone: 'main', text: '' }],
+      blocks: [{ type: 'identity', zone: 'side' }, { type: 'summary', zone: 'main', text: emptyRichText() }],
     })
     expect(new Date(cv.createdAt).toISOString()).toBe(cv.createdAt)
     expect(cv.updatedAt).toBe(cv.createdAt)
@@ -120,7 +123,7 @@ describe('Modèle de CV', () => {
       const block = createBlock(type, 'main')
       expect(block).toMatchObject({ type, zone: 'main', title: blockLabels[type].title, visible: true })
       if (type === 'identity') expect(block).not.toHaveProperty('items')
-      else if (type === 'summary' || type === 'free') expect(block).toHaveProperty('text', '')
+      else if (type === 'summary' || type === 'free') expect(block).toHaveProperty('text', emptyRichText())
       else expect(block).toHaveProperty('items', [])
     }
     expect(createBlock('free', 'side').id).not.toBe(createBlock('free', 'side').id)
@@ -151,9 +154,27 @@ describe('Modèle de CV', () => {
     expect(duplicate.id).not.toBe(original.id)
     expect(duplicate.items[0].id).not.toBe(original.items[0].id)
     expect(duplicate.items[0]).toMatchObject({ position: original.items[0].position, description: original.items[0].description })
-    duplicate.items[0].description = 'Modifié'
-    expect(original.items[0].description).toBe('Description')
+    duplicate.items[0].description = richTextFromPlain('Modifié')
+    expect(original.items[0].description).toEqual(richTextFromPlain('Description'))
     expect(cv.blocks).toHaveLength(3)
+  })
+
+  it('duplique un élément juste après son original sans partager sa description', () => {
+    const cv = withExperience()
+    const block = cv.blocks[2]
+    if (block.type !== 'experience') throw new Error('Type de bloc incorrect')
+    block.items.push({ ...structuredClone(block.items[0]), id: 'element-2' })
+    const result = duplicateItem(cv, block.id, 'element-1')
+    const copied = result.blocks[2]
+    if (copied.type !== 'experience') throw new Error('Type de bloc incorrect')
+    expect(copied.items.map((item) => item.id)).toEqual(['element-1', expect.any(String), 'element-2'])
+    expect(copied.items[1].id).not.toBe('element-1')
+    expect(copied.items[1].description).toEqual(block.items[0].description)
+    copied.items[1].description.content.length = 0
+    expect(copied.items[0].description).toEqual(richTextFromPlain('Description'))
+    expect(block.items[0].description).toEqual(richTextFromPlain('Description'))
+    expect(block.items).toHaveLength(2)
+    expect(() => duplicateItem(cv, 'absent', 'element-1')).toThrow('Bloc introuvable')
   })
 
   it('déplace un bloc uniquement parmi les blocs de sa zone', () => {
@@ -187,11 +208,11 @@ describe('Modèle de CV', () => {
     const cv = withExperience()
     const block = structuredClone(cv.blocks[2])
     if (block.type !== 'experience') throw new Error('Type de bloc incorrect')
-    block.items[0].description = 'Nouvelle description'
+    block.items[0].description = richTextFromPlain('Nouvelle description')
     const result = updateBlock(cv, block)
-    block.items[0].description = 'Autre modification'
-    expect(result.blocks[2]).toMatchObject({ items: [{ description: 'Nouvelle description' }] })
-    expect(cv.blocks[2]).toMatchObject({ items: [{ description: 'Description' }] })
+    block.items[0].description = richTextFromPlain('Autre modification')
+    expect(result.blocks[2]).toMatchObject({ items: [{ description: richTextFromPlain('Nouvelle description') }] })
+    expect(cv.blocks[2]).toMatchObject({ items: [{ description: richTextFromPlain('Description') }] })
   })
 
   it('change de modèle sans perdre de bloc ni de données et conserve les zones compatibles', () => {
@@ -300,6 +321,9 @@ describe('Modèles et exemple', () => {
       location: { value: 'Lyon' }, email: { value: 'camille@exemple.fr' },
     })
     expect(cv.blocks.some((block: Block) => 'items' in block && block.items.length > 0)).toBe(true)
+    expect(cv.blocks.find((block) => block.type === 'experience')).toMatchObject({
+      items: [{ description: { content: [{ type: 'bulletList' }] } }],
+    })
     expect(cv.blocks.filter((block) => block.type === 'identity')).toHaveLength(1)
   })
 })

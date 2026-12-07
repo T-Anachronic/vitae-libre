@@ -1,4 +1,5 @@
 import { createBlock, createEmptyCv } from './cv'
+import { richTextFromPlain } from './richText'
 import type { Cv } from './types'
 
 export function createExampleCv(): Cv {
@@ -10,7 +11,7 @@ export function createExampleCv(): Cv {
 
   const summary = createBlock('summary', 'main')
   if (summary.type === 'summary') {
-    summary.text = 'Je coordonne des projets numériques utiles et accessibles.'
+    summary.text = richTextFromPlain('Je coordonne des projets numériques utiles et accessibles.')
   }
   const experience = createBlock('experience', 'main')
   if (experience.type === 'experience') {
@@ -22,7 +23,16 @@ export function createExampleCv(): Cv {
       startDate: '2021-09',
       endDate: '',
       current: true,
-      description: 'Coordination de projets et accompagnement des équipes.',
+      description: {
+        type: 'doc',
+        content: [{
+          type: 'bulletList',
+          content: [
+            { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Coordination de projets.' }] }] },
+            { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Accompagnement des équipes.' }] }] },
+          ],
+        }],
+      },
     })
   }
   const education = createBlock('education', 'main')
@@ -34,7 +44,7 @@ export function createExampleCv(): Cv {
       location: 'Lyon',
       startDate: '2018-09',
       endDate: '2020-06',
-      description: 'Formation à la conduite de projets.',
+      description: richTextFromPlain('Formation à la conduite de projets.'),
     })
   }
   const skills = createBlock('skills', 'side')
@@ -43,7 +53,7 @@ export function createExampleCv(): Cv {
       id: crypto.randomUUID(),
       name: 'Gestion de projet',
       level: 'Confirmé',
-      description: 'Organisation et coordination.',
+      description: richTextFromPlain('Organisation et coordination.'),
     })
   }
   cv.blocks = [cv.blocks[0], summary, experience, education, skills]

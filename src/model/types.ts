@@ -31,7 +31,7 @@ export type ExperienceItem = {
   startDate: string
   endDate: string
   current: boolean
-  description: string
+  description: RichText
 }
 
 export type EducationItem = {
@@ -41,11 +41,11 @@ export type EducationItem = {
   location: string
   startDate: string
   endDate: string
-  description: string
+  description: RichText
 }
 
-export type SimpleItem = { id: string; name: string; level: string; description: string }
-export type ReferenceItem = { id: string; name: string; role: string; contact: string; description: string }
+export type SimpleItem = { id: string; name: string; level: string; description: RichText }
+export type ReferenceItem = { id: string; name: string; role: string; contact: string; description: RichText }
 
 type BlockBase<T extends BlockType> = {
   id: string
@@ -57,7 +57,7 @@ type BlockBase<T extends BlockType> = {
 
 export type Block =
   | BlockBase<'identity'>
-  | (BlockBase<'summary' | 'free'> & { text: string })
+  | (BlockBase<'summary' | 'free'> & { text: RichText })
   | (BlockBase<'experience' | 'volunteer'> & { items: ExperienceItem[] })
   | (BlockBase<'education' | 'certificates'> & { items: EducationItem[] })
   | (BlockBase<'skills' | 'computerSkills' | 'softSkills' | 'languages' | 'awards' | 'interests'> & { items: SimpleItem[] })
@@ -75,3 +75,6 @@ export type Cv = {
   basics: Basics
   blocks: Block[]
 }
+import type { RichText } from './richText'
+
+export type { RichText } from './richText'
