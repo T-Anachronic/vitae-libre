@@ -1,0 +1,195 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  addBlock, createBlock, createEmptyCv, duplicateBlock, duplicateCv, moveBlock,
+  moveBlockToZone, removeBlock, renameCv, setStatus, setTemplate, updateBlock,
+} from './cv'
+import { blockLabels } from './labels'
+import { templates } from './templates'
+import { createExampleCv } from './example'
+import type { Block, BlockType, Cv, ZoneId } from './types'
+
+afterEach(() => vi.useRealTimers())
+
+function withExperience(): Cv {
+  const cv = createEmptyCv('Mon CV')
+  const experience = createBlock('experience', 'main')
+  if (experience.type !== 'experience') throw new Error('Type de bloc incorrect')
+  experience.items.push({
+    id: 'element-1', position: 'Poste', organization: 'Structure', location: 'Lyon',
+    startDate: '2020', endDate: '', current: true, description: 'Description',
+  })
+  cv.blocks.push(experience)
+  return cv
+}
+
+describe('Modèle de CV', () => {
+  it('crée un CV vide avec les blocs, champs et dates attendus', () => {
+    const cv = createEmptyCv('Mon CV')
+    expect(cv).toMatchObject({
+      schemaVersion: 1, name: 'Mon CV', status: 'en-cours', templateId: 'lateral-gauche',
+      basics: { name: { value: '', visible: true }, photo: { dataUrl: null, visible: true } },
+      blocks: [{ type: 'identity', zone: 'side' }, { type: 'summary', zone: 'main', text: '' }],
+    })
+    expect(new Date(cv.createdAt).toISOString()).toBe(cv.createdAt)
+    expect(cv.updatedAt).toBe(cv.createdAt)
+    expect(cv.id).not.toBe(createEmptyCv('Autre').id)
+  })
+
+  it('crée chaque type de bloc avec ses données et son titre', () => {
+    for (const type of Object.keys(blockLabels) as BlockType[]) {
+      const block = createBlock(type, 'main')
+      expect(block).toMatchObject({ type, zone: 'main', title: blockLabels[type].title, visible: true })
+      if (type === 'identity') expect(block).not.toHaveProperty('items')
+      else if (type === 'summary' || type === 'free') expect(block).toHaveProperty('text', '')
+      else expect(block).toHaveProperty('items', [])
+    }
+    expect(createBlock('free', 'side').id).not.toBe(createBlock('free', 'side').id)
+  })
+
+  it('ajoute un bloc dans sa zone par défaut ou dans la zone demandée', () => {
+    const cv = createEmptyCv('Mon CV')
+    expect(addBlock(cv, 'skills').blocks.at(-1)).toMatchObject({ type: 'skills', zone: 'side' })
+    expect(addBlock(cv, 'skills', 'main').blocks.at(-1)).toMatchObject({ type: 'skills', zone: 'main' })
+    expect(cv.blocks).toHaveLength(2)
+  })
+
+  it('supprime uniquement le bloc demandé', () => {
+    const cv = withExperience()
+    const result = removeBlock(cv, cv.blocks[1].id)
+    expect(result.blocks.map((block) => block.id)).toEqual([cv.blocks[0].id, cv.blocks[2].id])
+    expect(cv.blocks).toHaveLength(3)
+    expect(() => removeBlock(cv, 'absent')).toThrow('Bloc introuvable')
+  })
+
+  it('duplique le bloc juste après l’original avec de nouveaux identifiants', () => {
+    const cv = withExperience()
+    const original = cv.blocks[2]
+    if (original.type !== 'experience') throw new Error('Type de bloc incorrect')
+    const result = duplicateBlock(cv, original.id)
+    const duplicate = result.blocks[3]
+    if (duplicate.type !== 'experience') throw new Error('Type de bloc incorrect')
+    expect(duplicate.id).not.toBe(original.id)
+    expect(duplicate.items[0].id).not.toBe(original.items[0].id)
+    expect(duplicate.items[0]).toMatchObject({ position: original.items[0].position, description: original.items[0].description })
+    duplicate.items[0].description = 'Modifié'
+    expect(original.items[0].description).toBe('Description')
+    expect(cv.blocks).toHaveLength(3)
+  })
+
+  it('déplace un bloc uniquement parmi les blocs de sa zone', () => {
+    const cv = createEmptyCv('Mon CV')
+    const first = createBlock('skills', 'side')
+    const other = createBlock('free', 'main')
+    const second = createBlock('languages', 'side')
+    cv.blocks = [first, other, second]
+    const moved = moveBlock(cv, first.id, 'down')
+    expect(moved.blocks.map((block) => block.id)).toEqual([second.id, other.id, first.id])
+    expect(moveBlock(moved, first.id, 'up').blocks.map((block) => block.id)).toEqual(cv.blocks.map((block) => block.id))
+    expect(moveBlock(cv, first.id, 'up').blocks.map((block) => block.id)).toEqual(cv.blocks.map((block) => block.id))
+    expect(moveBlock(cv, second.id, 'down').blocks.map((block) => block.id)).toEqual(cv.blocks.map((block) => block.id))
+  })
+
+  it('déplace un bloc à la position demandée dans une zone, y compris sa zone actuelle', () => {
+    const cv = createEmptyCv('Mon CV')
+    const first = createBlock('skills', 'side')
+    const second = createBlock('languages', 'side')
+    cv.blocks.push(first, second)
+    const moved = moveBlockToZone(cv, cv.blocks[1].id, 'side', 1)
+    expect(moved.blocks.filter((block) => block.zone === 'side').map((block) => block.id))
+      .toEqual([cv.blocks[0].id, cv.blocks[1].id, first.id, second.id])
+    const reordered = moveBlockToZone(moved, second.id, 'side', 0)
+    expect(reordered.blocks.filter((block) => block.zone === 'side')[0].id).toBe(second.id)
+    expect(moveBlockToZone(cv, first.id, 'header', 0).blocks.at(-1)).toMatchObject({ id: first.id, zone: 'header' })
+    expect(() => moveBlockToZone(cv, first.id, 'side', 3)).toThrow(RangeError)
+  })
+
+  it('remplace un bloc sans partager ses données avec le bloc fourni', () => {
+    const cv = withExperience()
+    const block = structuredClone(cv.blocks[2])
+    if (block.type !== 'experience') throw new Error('Type de bloc incorrect')
+    block.items[0].description = 'Nouvelle description'
+    const result = updateBlock(cv, block)
+    block.items[0].description = 'Autre modification'
+    expect(result.blocks[2]).toMatchObject({ items: [{ description: 'Nouvelle description' }] })
+    expect(cv.blocks[2]).toMatchObject({ items: [{ description: 'Description' }] })
+  })
+
+  it('change de modèle sans perdre de bloc ni de données et conserve les zones compatibles', () => {
+    const cv = withExperience()
+    cv.blocks.push(createBlock('skills', 'side'))
+    const result = setTemplate(cv, 'une-colonne')
+    expect(result.blocks).toEqual(cv.blocks.map((block) => ({
+      ...block, zone: block.zone === 'side' ? 'main' : block.zone,
+    })))
+    expect(result.templateId).toBe('une-colonne')
+    const banner = setTemplate(result, 'bandeau-deux-colonnes')
+    expect(banner.blocks).toEqual(result.blocks.map((block) => ({ ...block, zone: 'col1' })))
+    expect(cv.blocks[0].zone).toBe('side')
+  })
+
+  it('change le statut', () => {
+    const cv = createEmptyCv('Mon CV')
+    expect(setStatus(cv, 'termine').status).toBe('termine')
+    expect(cv.status).toBe('en-cours')
+  })
+
+  it('renomme le CV', () => {
+    const cv = createEmptyCv('Mon CV')
+    expect(renameCv(cv, 'Nouveau nom').name).toBe('Nouveau nom')
+    expect(cv.name).toBe('Mon CV')
+  })
+
+  it('duplique le CV indépendamment avec un nouveau nom, identifiant et statut', () => {
+    const cv = setStatus(withExperience(), 'archive')
+    const duplicate = duplicateCv(cv)
+    expect(duplicate).toMatchObject({ name: 'Mon CV (copie)', status: 'en-cours', blocks: cv.blocks })
+    expect(duplicate.id).not.toBe(cv.id)
+    duplicate.basics.name.value = 'Autre'
+    expect(cv.basics.name.value).toBe('')
+    expect(duplicate.createdAt).toBe(duplicate.updatedAt)
+  })
+
+  it('ne modifie jamais le CV reçu et actualise la date de modification', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+    const cv = withExperience()
+    const before = structuredClone(cv)
+    const block = structuredClone(cv.blocks[2])
+    vi.setSystemTime(new Date('2026-01-02T00:00:00.000Z'))
+    const operations: (() => Cv)[] = [
+      () => addBlock(cv, 'free'), () => removeBlock(cv, block.id),
+      () => duplicateBlock(cv, block.id), () => moveBlock(cv, block.id, 'up'),
+      () => moveBlockToZone(cv, block.id, 'side', 0), () => updateBlock(cv, block),
+      () => setTemplate(cv, 'une-colonne'), () => setStatus(cv, 'exporte'),
+      () => renameCv(cv, 'Autre'), () => duplicateCv(cv),
+    ]
+    for (const operation of operations) {
+      const result = operation()
+      expect(result.updatedAt).toBe('2026-01-02T00:00:00.000Z')
+      expect(result).not.toBe(cv)
+      expect(cv).toEqual(before)
+    }
+  })
+})
+
+describe('Modèles et exemple', () => {
+  it('définit une zone valide pour chaque type de bloc et chaque modèle', () => {
+    for (const template of Object.values(templates)) {
+      const zoneIds: ZoneId[] = template.zones.map((zone) => zone.id)
+      expect(zoneIds).toContain(template.fallbackZone)
+      for (const type of Object.keys(blockLabels) as BlockType[]) {
+        expect(zoneIds).toContain(template.defaultZones[type])
+      }
+    }
+  })
+
+  it('crée un exemple fictif avec des blocs remplis', () => {
+    const cv = createExampleCv()
+    expect(cv.basics).toMatchObject({
+      name: { value: 'Camille Exemple' }, label: { value: 'Chargée de projet numérique' },
+      location: { value: 'Lyon' }, email: { value: 'camille@exemple.fr' },
+    })
+    expect(cv.blocks.some((block: Block) => 'items' in block && block.items.length > 0)).toBe(true)
+    expect(cv.blocks.filter((block) => block.type === 'identity')).toHaveLength(1)
+  })
+})
