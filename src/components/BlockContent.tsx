@@ -14,6 +14,7 @@ function ItemContent({ item, language }: { item: Item; language: CvLanguage }) {
   let title = ''
   let details = ''
   let period = ''
+  let level = ''
   if ('position' in item) {
     title = item.position
     details = [item.organization, item.location].filter((value) => value.trim()).join(' · ')
@@ -23,16 +24,18 @@ function ItemContent({ item, language }: { item: Item; language: CvLanguage }) {
     details = [item.institution, item.location].filter((value) => value.trim()).join(' · ')
     period = formatPeriod(item.startDate, item.endDate, false, language)
   } else if ('level' in item) {
-    title = [item.name, item.level].filter((value) => value.trim()).join(' — ')
+    title = item.name
+    level = item.level
   } else {
     title = item.name
     details = [item.role, item.contact].filter((value) => value.trim()).join(' · ')
   }
   return (
     <div className="cv-item">
-      {(title.trim() || period) && <div className="cv-item-heading">
+      {(title.trim() || period || level.trim()) && <div className="cv-item-heading">
         {title.trim() && <b>{title}</b>}
         {period && <span className="cv-period">{period}</span>}
+        {level.trim() && <span className="cv-level">{level}</span>}
       </div>}
       {details && <div className="cv-details">{details}</div>}
       {!isRichTextEmpty(item.description) && <RichTextView value={item.description} />}

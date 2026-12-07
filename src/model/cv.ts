@@ -264,6 +264,7 @@ export function normalizeCv(value: unknown): Cv | null {
 }
 
 export function addBlock(cv: Cv, type: BlockType, zone?: ZoneId): Cv {
+  if (type === 'identity' && cv.blocks.some((block) => block.type === 'identity')) return cv
   const result = copyCv(cv)
   result.blocks.push(createBlock(type, zone ?? templates[cv.templateId].defaultZones[type]))
   return result
@@ -278,6 +279,7 @@ export function removeBlock(cv: Cv, blockId: string): Cv {
 
 export function duplicateBlock(cv: Cv, blockId: string): Cv {
   const index = findBlockIndex(cv, blockId)
+  if (cv.blocks[index].type === 'identity') return cv
   const result = copyCv(cv)
   const duplicate = structuredClone(result.blocks[index])
   duplicate.id = crypto.randomUUID()

@@ -78,6 +78,9 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
   )
 
   function dispatch(action: CvAction) {
+    if (((action.type === 'add' || action.type === 'addAt') && action.blockType === 'identity' &&
+      cv.blocks.some((block) => block.type === 'identity')) ||
+      (action.type === 'duplicate' && cv.blocks.some((block) => block.id === action.blockId && block.type === 'identity'))) return
     if (action.type === 'openEditor' && panel === 'information') {
       if (dirty && !window.confirm('Fermer sans enregistrer ?')) return
       setPanel('blocks')
@@ -272,7 +275,8 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
                 <h1>Bibliothèque de blocs</h1>
                 <p>Glisse un bloc dans une zone de la page. Tu peux aussi cliquer pour l'ajouter à sa place habituelle.</p>
                 <div className="library-list">
-                  {(Object.keys(blockLabels) as BlockType[]).map((type) => <LibraryItem key={type} type={type} dispatch={dispatch} />)}
+                  {(Object.keys(blockLabels) as BlockType[]).map((type) => <LibraryItem key={type} type={type} dispatch={dispatch}
+                    disabled={type === 'identity' && cv.blocks.some((block) => block.type === 'identity')} />)}
                 </div>
               </div>
             ) : panel === 'information' && draft ? (

@@ -30,9 +30,10 @@ export function formatDate(value: string, language: CvLanguage = 'fr'): string {
 
 export function formatPeriod(startDate: string, endDate: string, current = false, language: CvLanguage = 'fr'): string {
   const start = formatDate(startDate, language)
-  const end = current ? language === 'fr' ? "aujourd'hui" : 'Present' : formatDate(endDate, language)
+  if (current) return start ? `${language === 'fr' ? 'depuis' : 'Since'} ${start}` : language === 'fr' ? "aujourd'hui" : 'Present'
+  const end = formatDate(endDate, language)
   if (start && start === end) return start
-  return [start, end].filter(Boolean).join(' – ')
+  return [start, end].filter(Boolean).join(language === 'fr' ? ' à ' : ' to ')
 }
 
 export function isValidIsoDate(value: string): boolean {

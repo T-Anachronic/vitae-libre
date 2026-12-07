@@ -52,7 +52,9 @@ button:not(:disabled) { cursor: pointer; }
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px;
   border: 1px solid #d8dee4; border-radius: 6px; background: white; color: #1F2328; text-align: left;
 }
-.library-item:hover { border-color: #2F5D8A; background: #f3f7fb; }
+.library-item:not(:disabled):hover { border-color: #2F5D8A; background: #f3f7fb; }
+.library-item:disabled { background: #EEF0F3; color: #57606A; opacity: .7; }
+.library-item:disabled .library-plus { color: #57606A; background: #d8dee4; }
 .library-plus { display: grid; flex: 0 0 28px; height: 28px; place-items: center; border-radius: 5px; color: #2F5D8A; background: #e7eff7; }
 .library-plus svg { width: 18px; height: 18px; }
 .library-item strong, .library-item span span { display: block; }
@@ -97,6 +99,7 @@ button:not(:disabled) { cursor: pointer; }
 .cv-item { margin-top: 8px; }
 .cv-item-heading { display: flex; justify-content: space-between; gap: 6px; }
 .cv-period { color: #57606A; flex-shrink: 0; }
+.cv-level { color: #57606A; font-weight: normal; margin-left: auto; text-align: right; }
 .cv-details { color: #57606A; }
 .rich-text-view p { margin: 3px 0; }
 .rich-text-view ul, .rich-text-view ol { margin: 3px 0; padding-left: 1.5em; }
@@ -105,6 +108,7 @@ button:not(:disabled) { cursor: pointer; }
   .page-block-content { padding-inline: 3px; hyphens: auto; }
   .cv-item-heading { display: block; }
   .cv-period { display: block; }
+  .cv-level { display: block; text-align: left; }
 }
 .block-actions {
   display: flex; position: absolute; z-index: 10;

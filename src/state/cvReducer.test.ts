@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createExampleCv } from '../model/example'
+import { createEmptyCv } from '../model/cv'
 import { cvReducer } from './cvReducer'
 import type { CvState } from './cvReducer'
 
@@ -84,6 +85,22 @@ describe('Gestion de l’éditeur', () => {
     expect(state.cv.blocks).toHaveLength(5)
   })
 
+  it('refuse un deuxième bloc Identité sans modifier la sélection ou le panneau', () => {
+    const state = initialState()
+    const identity = state.cv.blocks.find((block) => block.type === 'identity')
+    if (!identity) throw new Error('Bloc identité introuvable')
+    const opened = cvReducer(state, { type: 'openEditor', blockId: identity.id })
+    expect(cvReducer(opened, { type: 'add', blockType: 'identity' })).toBe(opened)
+    expect(cvReducer(opened, { type: 'addAt', blockType: 'identity', zone: 'main', index: 0 })).toBe(opened)
+    expect(cvReducer(opened, { type: 'duplicate', blockId: identity.id })).toBe(opened)
+    const removed = cvReducer(opened, { type: 'remove', blockId: identity.id })
+    const added = cvReducer(removed, { type: 'addAt', blockType: 'identity', zone: 'main', index: 0 })
+    expect(added.cv.blocks.filter((block) => block.type === 'identity')).toHaveLength(1)
+    expect(added.cv.blocks.find((block) => block.type === 'identity')?.zone).toBe('main')
+    const empty = { cv: createEmptyCv('CV', 'lateral-gauche', 'fr'), selectedBlockId: null, editingBlockId: null }
+    expect(cvReducer(empty, { type: 'add', blockType: 'identity' }).cv.blocks).toHaveLength(1)
+  })
+
   it('déplace un bloc vers une autre zone à la position demandée', () => {
     const state = initialState()
     const block = state.cv.blocks[0]
@@ -116,11 +133,11 @@ describe('Gestion de l’éditeur', () => {
 
   it('duplique et sélectionne la copie sans modifier l’original', () => {
     const state = initialState()
-    const block = state.cv.blocks[0]
+    const block = state.cv.blocks[1]
     const result = cvReducer(state, { type: 'duplicate', blockId: block.id })
-    expect(result.cv.blocks[1]).toMatchObject({ type: block.type, title: block.title })
-    expect(result.cv.blocks[1].id).not.toBe(block.id)
-    expect(result.selectedBlockId).toBe(result.cv.blocks[1].id)
+    expect(result.cv.blocks[2]).toMatchObject({ type: block.type, title: block.title })
+    expect(result.cv.blocks[2].id).not.toBe(block.id)
+    expect(result.selectedBlockId).toBe(result.cv.blocks[2].id)
     expect(state.cv.blocks).toHaveLength(5)
   })
 

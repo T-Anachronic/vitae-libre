@@ -137,6 +137,16 @@ describe('Modèle de CV', () => {
     expect(cv.blocks).toHaveLength(0)
   })
 
+  it('refuse l’ajout ou la duplication d’une identité déjà présente', () => {
+    const cv = withExperience()
+    const identity = cv.blocks[0]
+    identity.visible = false
+    expect(addBlock(cv, 'identity')).toBe(cv)
+    expect(addBlock(cv, 'identity', 'main')).toBe(cv)
+    expect(duplicateBlock(cv, identity.id)).toBe(cv)
+    expect(() => duplicateBlock(cv, 'absent')).toThrow('Bloc introuvable')
+  })
+
   it('supprime uniquement le bloc demandé', () => {
     const cv = withExperience()
     const result = removeBlock(cv, cv.blocks[1].id)

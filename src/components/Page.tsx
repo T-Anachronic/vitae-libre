@@ -36,17 +36,18 @@ export function Icon({ name }: { name: IconName }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
 
-export function LibraryItem({ type, dispatch }: { type: BlockType; dispatch: Dispatch<CvAction> }) {
+export function LibraryItem({ type, dispatch, disabled = false }: { type: BlockType; dispatch: Dispatch<CvAction>; disabled?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `library:${type}`,
     data: { kind: 'library', blockType: type, title: blockLabels[type].title } satisfies DragSource,
+    disabled,
   })
   return (
-    <button className="library-item" type="button" ref={setNodeRef} {...attributes} {...listeners}
-      style={{ opacity: isDragging ? 0.4 : 1, touchAction: 'none' }}
+    <button className="library-item" type="button" ref={setNodeRef} {...attributes} {...listeners} disabled={disabled}
+      style={{ opacity: isDragging ? 0.4 : undefined, touchAction: 'none' }}
       onClick={() => dispatch({ type: 'add', blockType: type })}>
       <span className="library-plus"><Icon name="plus" /></span>
-      <span><strong>{blockLabels[type].title}</strong><span>{blockLabels[type].description}</span></span>
+      <span><strong>{blockLabels[type].title}</strong><span>{disabled ? 'Déjà sur la page' : blockLabels[type].description}</span></span>
     </button>
   )
 }
@@ -72,9 +73,10 @@ function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dis
       const pageNode = pageRef.current
       const page = pageNode?.getBoundingClientRect()
       if (!rect || !page || !pageNode || !selectedButton) return
-      const left = Math.max(0, Math.min(rect.left - page.left, page.width - 252))
+      const width = block.type === 'identity' ? 216 : 252
+      const left = Math.max(0, Math.min(rect.left - page.left, page.width - width))
       const top = index === 0 ? rect.bottom - page.top + 4 : rect.top - page.top - 40
-      const bar = { left: page.left + left, right: page.left + left + 252, top: page.top + top, bottom: page.top + top + 36 }
+      const bar = { left: page.left + left, right: page.left + left + width, top: page.top + top, bottom: page.top + top + 36 }
       const selectedZone = selectedButton.closest('.page-zone')
       // Réserver aussi de l'espace dans une zone voisine si le menu y déborde.
       for (const zone of pageNode.querySelectorAll('.page-zone')) {
@@ -110,7 +112,7 @@ function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dis
       mutations.disconnect()
       clearPadding()
     }
-  }, [buttonRef, pageRef, index, editing])
+  }, [buttonRef, pageRef, index, editing, block.type])
 
   if (!position) return null
   return createPortal(
@@ -120,7 +122,7 @@ function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dis
       <button type="button" className="icon-button" aria-label="Monter" title="Monter" disabled={index === 0} onClick={() => dispatch({ type: 'move', blockId: block.id, direction: 'up' })}><Icon name="up" /></button>
       <button type="button" className="icon-button" aria-label="Descendre" title="Descendre" disabled={index === count - 1} onClick={() => dispatch({ type: 'move', blockId: block.id, direction: 'down' })}><Icon name="down" /></button>
       <button type="button" className="icon-button" aria-label={block.visible ? 'Masquer' : 'Afficher'} title={block.visible ? 'Masquer' : 'Afficher'} onClick={() => dispatch({ type: 'toggleVisibility', blockId: block.id })}><Icon name={block.visible ? 'visible' : 'hidden'} /></button>
-      <button type="button" className="icon-button" aria-label="Dupliquer" title="Dupliquer" onClick={() => dispatch({ type: 'duplicate', blockId: block.id })}><Icon name="duplicate" /></button>
+      {block.type !== 'identity' && <button type="button" className="icon-button" aria-label="Dupliquer" title="Dupliquer" onClick={() => dispatch({ type: 'duplicate', blockId: block.id })}><Icon name="duplicate" /></button>}
       <button type="button" className="icon-button" aria-label="Supprimer" title="Supprimer" onClick={() => {
         if (window.confirm(`Supprimer le bloc « ${block.title} » de ton CV ?`)) dispatch({ type: 'remove', blockId: block.id })
       }}><Icon name="delete" /></button>

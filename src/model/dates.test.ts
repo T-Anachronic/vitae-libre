@@ -13,9 +13,12 @@ describe('Dates partielles', () => {
     expect(formatDate('2020')).toBe('2020')
     expect(formatDate('2020-02')).toBe('février 2020')
     expect(formatDate('2020-13')).toBe('')
-    expect(formatPeriod('2020-02', '2022')).toBe('février 2020 – 2022')
-    expect(formatPeriod('2020', '', true)).toBe("2020 – aujourd'hui")
+    expect(formatPeriod('2021-01', '2025-12')).toBe('janvier 2021 à décembre 2025')
+    expect(formatPeriod('2019', '2021')).toBe('2019 à 2021')
+    expect(formatPeriod('2023-01', '', true)).toBe('depuis janvier 2023')
+    expect(formatPeriod('', '', true)).toBe("aujourd'hui")
     expect(formatPeriod('2020-02', '2020-02')).toBe('février 2020')
+    expect(formatPeriod('2020', '')).toBe('2020')
     expect(formatPeriod('', '2022')).toBe('2022')
     expect(formatPeriod('', '')).toBe('')
   })
@@ -32,8 +35,11 @@ describe('Dates partielles', () => {
 
   it('formate les périodes en anglais', () => {
     expect(formatDate('2022-03', 'en')).toBe('Mar 2022')
-    expect(formatPeriod('2022-03', '', true, 'en')).toBe('Mar 2022 – Present')
-    expect(formatPeriod('2019', '2021', false, 'en')).toBe('2019 – 2021')
+    expect(formatPeriod('2021-01', '2025-12', false, 'en')).toBe('Jan 2021 to Dec 2025')
+    expect(formatPeriod('2023-01', '', true, 'en')).toBe('Since Jan 2023')
+    expect(formatPeriod('2019', '2021', false, 'en')).toBe('2019 to 2021')
+    expect(formatPeriod('2021', '2021', false, 'en')).toBe('2021')
+    expect(formatPeriod('', '', true, 'en')).toBe('Present')
   })
 
   it('valide les dates complètes et respecte les années bissextiles', () => {

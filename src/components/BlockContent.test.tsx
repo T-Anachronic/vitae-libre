@@ -37,6 +37,18 @@ describe('Contenu du CV', () => {
     expect(renderToStaticMarkup(<BlockContent block={createBlock('summary', 'main')} cv={cv} />)).toContain('Vide : clique')
   })
 
+  it('sépare le nom et le niveau sans caractère ajouté, même si le nom est vide', () => {
+    const cv = createEmptyCv('CV', 'lateral-gauche', 'fr')
+    const block = createBlock('skills', 'main')
+    if (block.type !== 'skills') throw new Error('Type de bloc incorrect')
+    block.items.push({ id: '1', name: 'Savoir-être', level: 'Confirmé', description: richTextFromPlain('') })
+    block.items.push({ id: '2', name: '', level: 'Débutant', description: richTextFromPlain('') })
+    const html = renderToStaticMarkup(<BlockContent block={block} cv={cv} />)
+    expect(html).toContain('<b>Savoir-être</b><span class="cv-level">Confirmé</span>')
+    expect(html).toContain('<span class="cv-level">Débutant</span>')
+    expect(html).not.toContain(' — ')
+  })
+
   it('affiche la naissance et les périodes dans la langue du CV', () => {
     const cv = createEmptyCv('CV', 'lateral-gauche', 'en')
     cv.basics.birthDate.value = '1990-03-12'
@@ -50,6 +62,6 @@ describe('Contenu du CV', () => {
     if (experience.type !== 'experience') throw new Error('Type de bloc incorrect')
     experience.items.push({ id: 'e', position: 'Developer', organization: '', location: '',
       startDate: '2022-03', endDate: '', current: true, description: richTextFromPlain('') })
-    expect(renderToStaticMarkup(<BlockContent block={experience} cv={cv} />)).toContain('Mar 2022 – Present')
+    expect(renderToStaticMarkup(<BlockContent block={experience} cv={cv} />)).toContain('Since Mar 2022')
   })
 })

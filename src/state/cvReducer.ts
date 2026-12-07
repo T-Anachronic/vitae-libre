@@ -34,10 +34,12 @@ export function cvReducer(state: CvState, action: CvAction): CvState {
   switch (action.type) {
     case 'add': {
       const cv = addBlock(state.cv, action.blockType, action.zone)
+      if (cv === state.cv) return state
       return { cv, selectedBlockId: cv.blocks[cv.blocks.length - 1].id, editingBlockId: null }
     }
     case 'addAt': {
       const cv = addBlock(state.cv, action.blockType, action.zone)
+      if (cv === state.cv) return state
       const selectedBlockId = cv.blocks[cv.blocks.length - 1].id
       return { cv: moveBlockToZone(cv, selectedBlockId, action.zone, action.index), selectedBlockId, editingBlockId: null }
     }
@@ -57,6 +59,7 @@ export function cvReducer(state: CvState, action: CvAction): CvState {
     case 'duplicate': {
       const index = state.cv.blocks.findIndex((block) => block.id === action.blockId)
       const cv = duplicateBlock(state.cv, action.blockId)
+      if (cv === state.cv) return state
       return { cv, selectedBlockId: cv.blocks[index + 1].id, editingBlockId: null }
     }
     case 'move':
