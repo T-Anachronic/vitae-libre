@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import type { Dispatch, ReactNode, RefObject } from 'react'
+import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin,
@@ -9,6 +9,7 @@ import type { CollisionDetection, DragEndEvent, DragMoveEvent, DragStartEvent } 
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { createExampleCv } from './model/example'
+import { defaultLayout } from './model/cv'
 import { blockLabels } from './model/labels'
 import { templates } from './model/templates'
 import type { Block, BlockType, Cv, ZoneId } from './model/types'
@@ -79,32 +80,70 @@ function LibraryItem({ type, dispatch }: { type: BlockType; dispatch: Dispatch<C
   )
 }
 
-function FloatingActions({ block, index, count, editing, buttonRef, dispatch }: {
-  block: Block; index: number; count: number; editing: boolean; buttonRef: RefObject<HTMLButtonElement | null>; dispatch: Dispatch<CvAction>
+function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dispatch }: {
+  block: Block; index: number; count: number; editing: boolean;
+  buttonRef: RefObject<HTMLButtonElement | null>; pageRef: RefObject<HTMLDivElement | null>; dispatch: Dispatch<CvAction>
 }) {
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
+  const [position, setPosition] = useState<{ left: number; top: number; page: HTMLDivElement } | null>(null)
   const [styleOpen, setStyleOpen] = useState(false)
 
   useLayoutEffect(() => {
+    const paddedSlots = new Set<HTMLElement>()
+    function clearPadding() {
+      for (const slot of paddedSlots) slot.style.paddingTop = ''
+      paddedSlots.clear()
+    }
+
     function updatePosition() {
-      const rect = buttonRef.current?.getBoundingClientRect()
-      if (rect) setPosition({ left: Math.max(0, Math.min(rect.left, window.innerWidth - 252)), top: Math.max(0, rect.top - 38) })
+      clearPadding()
+      const selectedButton = buttonRef.current
+      const rect = selectedButton?.getBoundingClientRect()
+      const pageNode = pageRef.current
+      const page = pageNode?.getBoundingClientRect()
+      if (!rect || !page || !pageNode || !selectedButton) return
+      const left = Math.max(0, Math.min(rect.left - page.left, page.width - 252))
+      const top = index === 0 ? rect.bottom - page.top + 4 : rect.top - page.top - 40
+      const bar = { left: page.left + left, right: page.left + left + 252, top: page.top + top, bottom: page.top + top + 36 }
+      const selectedZone = selectedButton.closest('.page-zone')
+      // Réserver aussi de l'espace dans une zone voisine si le menu y déborde.
+      for (const zone of pageNode.querySelectorAll('.page-zone')) {
+        if (zone === selectedZone) continue
+        for (const slot of zone.querySelectorAll<HTMLElement>('.sortable-slot')) {
+          const other = slot.querySelector('.page-block')?.getBoundingClientRect()
+          if (other && other.left < bar.right && other.right > bar.left && other.top < bar.bottom && other.bottom > bar.top) {
+            slot.style.paddingTop = `${Math.ceil(bar.bottom - other.top + 4)}px`
+            paddedSlots.add(slot)
+            break
+          }
+        }
+      }
+      setPosition({ left, top, page: pageNode })
     }
     updatePosition()
     window.addEventListener('resize', updatePosition)
     window.addEventListener('scroll', updatePosition, true)
+    window.addEventListener('transitionend', updatePosition, true)
     const observer = new ResizeObserver(updatePosition)
     if (buttonRef.current) observer.observe(buttonRef.current)
+    if (pageRef.current) observer.observe(pageRef.current)
+    pageRef.current?.querySelectorAll('.page-zone').forEach((zone) => observer.observe(zone))
+    const mutations = new MutationObserver(updatePosition)
+    pageRef.current?.querySelectorAll('.page-block-wrap').forEach((item) => {
+      mutations.observe(item, { attributes: true, attributeFilter: ['class', 'style'] })
+    })
     return () => {
       window.removeEventListener('resize', updatePosition)
       window.removeEventListener('scroll', updatePosition, true)
+      window.removeEventListener('transitionend', updatePosition, true)
       observer.disconnect()
+      mutations.disconnect()
+      clearPadding()
     }
-  }, [buttonRef, index, editing])
+  }, [buttonRef, pageRef, index, editing])
 
   if (!position) return null
   return createPortal(
-    <div className="block-actions" role="group" aria-label={`Actions pour ${block.title}`} style={position}>
+    <div className="block-actions" role="group" aria-label={`Actions pour ${block.title}`} style={{ left: position.left, top: position.top }}>
       <button type="button" className="icon-button" aria-label="Modifier" title="Modifier" onClick={() => dispatch({ type: 'openEditor', blockId: block.id })}><Icon name="edit" /></button>
       <button type="button" className="icon-button" aria-label="Embellir" title="Embellir" aria-expanded={styleOpen} onClick={() => setStyleOpen(!styleOpen)}><Icon name="brush" /></button>
       <button type="button" className="icon-button" aria-label="Monter" title="Monter" disabled={index === 0} onClick={() => dispatch({ type: 'move', blockId: block.id, direction: 'up' })}><Icon name="up" /></button>
@@ -116,13 +155,13 @@ function FloatingActions({ block, index, count, editing, buttonRef, dispatch }: 
       }}><Icon name="delete" /></button>
       {styleOpen && <span className="style-bubble" role="status">Le style du bloc arrive en Phase 2</span>}
     </div>,
-    document.body,
+    position.page,
   )
 }
 
-function SortableBlock({ block, index, count, selected, dragging, editing, selectedButtonRef, dispatch }: {
+function SortableBlock({ block, index, count, selected, dragging, editing, selectedButtonRef, pageRef, dispatch }: {
   block: Block; index: number; count: number; selected: boolean; dragging: boolean;
-  editing: boolean; selectedButtonRef: RefObject<HTMLButtonElement | null>; dispatch: Dispatch<CvAction>
+  editing: boolean; selectedButtonRef: RefObject<HTMLButtonElement | null>; pageRef: RefObject<HTMLDivElement | null>; dispatch: Dispatch<CvAction>
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -130,8 +169,8 @@ function SortableBlock({ block, index, count, selected, dragging, editing, selec
     data: { kind: 'block', blockId: block.id, zone: block.zone, title: block.title } satisfies DragSource,
   })
   return (
-    <div className="page-block-wrap" ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.3 : 1 }}>
-      {selected && !dragging && <FloatingActions block={block} index={index} count={count} editing={editing} buttonRef={buttonRef} dispatch={dispatch} />}
+    <div className={`page-block-wrap${selected && !dragging ? index === 0 ? ' menu-below' : ' menu-above' : ''}`} ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition: dragging ? transition : undefined, opacity: isDragging ? 0.3 : 1 }}>
+      {selected && !dragging && <FloatingActions block={block} index={index} count={count} editing={editing} buttonRef={buttonRef} pageRef={pageRef} dispatch={dispatch} />}
       <button type="button" ref={(node) => { buttonRef.current = node; if (selected) selectedButtonRef.current = node; setActivatorNodeRef(node) }}
         {...attributes} {...listeners} data-block-id={block.id} data-zone={block.zone}
         className={`page-block${selected ? ' selected' : ''}${!block.visible ? ' muted' : ''}`}
@@ -145,9 +184,9 @@ function SortableBlock({ block, index, count, selected, dragging, editing, selec
   )
 }
 
-function PageZone({ zone, cv, selectedBlockId, selectedButtonRef, editing, active, target, dispatch }: {
+function PageZone({ zone, cv, selectedBlockId, selectedButtonRef, pageRef, editing, active, target, dispatch }: {
   zone: ZoneId; cv: Cv; selectedBlockId: string | null; selectedButtonRef: RefObject<HTMLButtonElement | null>;
-  editing: boolean; active: DragSource | null; target: DropTarget | null; dispatch: Dispatch<CvAction>
+  pageRef: RefObject<HTMLDivElement | null>; editing: boolean; active: DragSource | null; target: DropTarget | null; dispatch: Dispatch<CvAction>
 }) {
   const blocks = cv.blocks.filter((block) => block.zone === zone)
   const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}`, data: { kind: 'zone', zone } })
@@ -164,7 +203,7 @@ function PageZone({ zone, cv, selectedBlockId, selectedButtonRef, editing, activ
             return (
               <div className="sortable-slot" key={block.id}>
                 {showIndicator && <span className="drop-indicator" />}
-                <SortableBlock block={block} index={index} count={blocks.length} selected={selectedBlockId === block.id} dragging={active !== null} editing={editing} selectedButtonRef={selectedButtonRef} dispatch={dispatch} />
+                <SortableBlock block={block} index={index} count={blocks.length} selected={selectedBlockId === block.id} dragging={active !== null} editing={editing} selectedButtonRef={selectedButtonRef} pageRef={pageRef} dispatch={dispatch} />
               </div>
             )
           })}
@@ -206,18 +245,93 @@ function dropTarget(event: DragMoveEvent | DragEndEvent, cv: Cv): DropTarget | n
   return { zone, index: index === -1 ? candidates.length : index }
 }
 
+function ZoneSeparator({ axis, cv, pageRef, dispatch }: {
+  axis: 'columnSplit' | 'headerHeight'; cv: Cv; pageRef: RefObject<HTMLDivElement | null>; dispatch: Dispatch<CvAction>
+}) {
+  const [dragging, setDragging] = useState(false)
+  const pointerId = useRef<number | null>(null)
+  const vertical = axis === 'columnSplit'
+  const value = cv.layout[axis]
+
+  function changeValue(next: number) {
+    dispatch({ type: 'setLayout', layout: { [axis]: next } })
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    pointerId.current = event.pointerId
+    setDragging(true)
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (pointerId.current !== event.pointerId) return
+    event.stopPropagation()
+    const rect = pageRef.current?.getBoundingClientRect()
+    if (!rect || rect.width === 0 || rect.height === 0) return
+    const percent = vertical ? (event.clientX - rect.left) / rect.width : (event.clientY - rect.top) / rect.height
+    changeValue(Math.round(percent * 100))
+  }
+
+  function handlePointerEnd(event: ReactPointerEvent<HTMLDivElement>) {
+    if (pointerId.current !== event.pointerId) return
+    event.stopPropagation()
+    pointerId.current = null
+    setDragging(false)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const increment = event.shiftKey ? 5 : 1
+    let next: number
+    if (event.key === 'Home') next = defaultLayout(cv.templateId)[axis]
+    else if (event.key === (vertical ? 'ArrowLeft' : 'ArrowUp')) next = value - increment
+    else if (event.key === (vertical ? 'ArrowRight' : 'ArrowDown')) next = value + increment
+    else return
+    event.preventDefault()
+    event.stopPropagation()
+    changeValue(next)
+  }
+
+  return (
+    <div role="separator" tabIndex={0} aria-orientation={vertical ? 'vertical' : 'horizontal'}
+      aria-label={vertical ? 'Largeur de la zone latérale' : 'Hauteur du bandeau'}
+      aria-valuenow={value} aria-valuemin={vertical ? 20 : 12} aria-valuemax={vertical ? 80 : 40}
+      aria-valuetext={`${value} %`}
+      className={`zone-separator ${vertical ? 'vertical' : 'horizontal'}${dragging ? ' dragging' : ''}`}
+      style={vertical
+        ? { left: `${value}%`, top: cv.templateId === 'bandeau-deux-colonnes' ? `${cv.layout.headerHeight}%` : 0 }
+        : { top: `${value}%` }}
+      onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd} onLostPointerCapture={() => { pointerId.current = null; setDragging(false) }}
+      onKeyDown={handleKeyDown} onDoubleClick={(event) => {
+        event.stopPropagation()
+        changeValue(defaultLayout(cv.templateId)[axis])
+      }}>
+      <span className="separator-mark" />
+      {dragging && <span className="separator-value">{value} %</span>}
+    </div>
+  )
+}
+
 function App() {
-  const [{ cv, selectedBlockId, editingBlockId }, dispatch] = useReducer(
+  const [{ cv, selectedBlockId, editingBlockId }, dispatchCv] = useReducer(
     cvReducer, undefined, () => ({ cv: createExampleCv(), selectedBlockId: null, editingBlockId: null }),
   )
   const [panel, setPanel] = useState<Panel>('blocks')
   const [active, setActive] = useState<DragSource | null>(null)
   const [target, setTarget] = useState<DropTarget | null>(null)
+  const [draft, setDraft] = useState<Block | null>(null)
+  const [saved, setSaved] = useState(false)
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
   const selectedButtonRef = useRef<HTMLButtonElement>(null)
   const closeEditorRef = useRef<HTMLButtonElement>(null)
   const previousEditingRef = useRef<string | null>(null)
   const template = templates[cv.templateId]
   const editingBlock = cv.blocks.find((block) => block.id === editingBlockId)
+  const dirty = Boolean(draft && editingBlock && (draft.title !== editingBlock.title || draft.visible !== editingBlock.visible))
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
@@ -225,6 +339,43 @@ function App() {
       keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter', 'Tab'] },
     }),
   )
+
+  function dispatch(action: CvAction) {
+    const closesEditor = Boolean(editingBlockId) && (
+      action.type === 'closeEditor' || action.type === 'add' || action.type === 'addAt' ||
+      action.type === 'remove' || action.type === 'duplicate' || action.type === 'toggleOpen' ||
+      (action.type === 'select' && action.blockId !== editingBlockId) ||
+      (action.type === 'openEditor' && action.blockId !== editingBlockId) ||
+      (action.type === 'moveTo' && action.blockId !== editingBlockId) ||
+      (action.type === 'toggleVisibility' && action.blockId === editingBlockId)
+    )
+    if (closesEditor) {
+      if (dirty && !window.confirm('Fermer sans enregistrer ?')) return
+      if (action.type === 'toggleVisibility') dispatchCv({ type: 'closeEditor' })
+      setDraft(null)
+      setSaved(false)
+    }
+    if (action.type === 'openEditor') {
+      if (action.blockId === editingBlockId) return
+      const block = cv.blocks.find((item) => item.id === action.blockId)
+      if (!block) throw new Error(`Bloc introuvable : ${action.blockId}`)
+      setDraft(structuredClone(block))
+      setSaved(false)
+    }
+    dispatchCv(action)
+  }
+
+  function saveDraft() {
+    if (!dirty || !draft || !editingBlock) return
+    dispatchCv({ type: 'update', block: { ...editingBlock, title: draft.title, visible: draft.visible } })
+    setSaved(true)
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current)
+    savedTimerRef.current = setTimeout(() => setSaved(false), 2000)
+  }
+
+  useEffect(() => () => {
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current)
+  }, [])
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -234,7 +385,7 @@ function App() {
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [active, editingBlockId])
+  })
 
   useEffect(() => {
     if (selectedBlockId) selectedButtonRef.current?.focus()
@@ -313,25 +464,62 @@ function App() {
               </div>
             )}
           </section>
-          <main className={`preview-area${editingBlock ? ' editing' : ''}`}>
+          <main className="preview-area">
             <div className="preview-container">
               <p className="preview-heading">Aperçu A4 · modèle {template.name}</p>
-              <div className={`page page-${cv.templateId}`} onClick={(event) => {
-                if (event.target instanceof Element && !event.target.closest('button')) dispatch({ type: 'select', blockId: null })
-              }}>
-                {template.zones.map((zone) => <PageZone key={zone.id} zone={zone.id} cv={cv} selectedBlockId={selectedBlockId} selectedButtonRef={selectedButtonRef} editing={!!editingBlock} active={active} target={target} dispatch={dispatch} />)}
+              <div className={`page page-${cv.templateId}`} ref={pageRef}
+                style={{
+                  gridTemplateColumns: cv.templateId === 'une-colonne' ? '100%' : `${cv.layout.columnSplit}% ${100 - cv.layout.columnSplit}%`,
+                  gridTemplateRows: cv.templateId === 'une-colonne' || cv.templateId === 'bandeau-deux-colonnes'
+                    ? `${cv.layout.headerHeight}% ${100 - cv.layout.headerHeight}%` : 'minmax(0, 1fr)',
+                }}
+                onClick={(event) => {
+                  if (event.target instanceof Element && !event.target.closest('button, [role="separator"]')) dispatch({ type: 'select', blockId: null })
+                }}>
+                {template.zones.map((zone) => <PageZone key={zone.id} zone={zone.id} cv={cv} selectedBlockId={selectedBlockId} selectedButtonRef={selectedButtonRef} pageRef={pageRef} editing={!!editingBlock} active={active} target={target} dispatch={dispatch} />)}
+                {cv.templateId !== 'une-colonne' && <ZoneSeparator axis="columnSplit" cv={cv} pageRef={pageRef} dispatch={dispatch} />}
+                {(cv.templateId === 'une-colonne' || cv.templateId === 'bandeau-deux-colonnes') && <ZoneSeparator axis="headerHeight" cv={cv} pageRef={pageRef} dispatch={dispatch} />}
               </div>
             </div>
           </main>
-        </div>
-        {editingBlock && (
-          <aside className="editing-panel" aria-label={`Modifier : ${editingBlock.title}`}>
-            <h2>Modifier : {editingBlock.title}</h2>
-            <p>{zoneLabel(cv, editingBlock.zone)}</p>
-            <p>Le formulaire de ce bloc arrive à l’étape 3</p>
-            <button type="button" className="close-editor" ref={closeEditorRef} onClick={() => dispatch({ type: 'closeEditor' })}>Fermer</button>
+        {editingBlock && draft && (
+          <aside className="editing-panel" aria-label={`Modifier : ${editingBlock.title}`}
+            onKeyDown={(event) => {
+              if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+                event.preventDefault()
+                saveDraft()
+              }
+            }}>
+            <div className="editing-header">
+              <h2>Modifier : {editingBlock.title}</h2>
+              <button type="button" className="icon-button close-editor" aria-label="Fermer" ref={closeEditorRef} onClick={() => dispatch({ type: 'closeEditor' })}>✕</button>
+            </div>
+            <form className="editing-form" onSubmit={(event) => { event.preventDefault(); saveDraft() }}>
+              <div className="editing-fields">
+                <p>{zoneLabel(cv, editingBlock.zone)}</p>
+                <label htmlFor="block-title">Titre du bloc</label>
+                <input id="block-title" type="text" value={draft.title} onChange={(event) => {
+                  setDraft({ ...draft, title: event.target.value })
+                  setSaved(false)
+                }} />
+                <label className="visibility-field">
+                  <input type="checkbox" checked={draft.visible} onChange={(event) => {
+                    setDraft({ ...draft, visible: event.target.checked })
+                    setSaved(false)
+                  }} />
+                  Afficher ce bloc sur le CV
+                </label>
+                <p>Le formulaire complet de ce bloc arrive à l’étape 3</p>
+              </div>
+              <div className="editing-footer">
+                <span className="saved-message" role="status">{saved ? 'Enregistré' : ''}</span>
+                <button type="button" className="cancel-editor" onClick={() => dispatch({ type: 'closeEditor' })}>Annuler</button>
+                <button type="submit" className="save-editor" disabled={!dirty}>Enregistrer</button>
+              </div>
+            </form>
           </aside>
         )}
+        </div>
       </div>
       <DragOverlay dropAnimation={null}>
         {active && <div className="drag-overlay">{active.title}</div>}

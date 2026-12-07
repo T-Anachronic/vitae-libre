@@ -132,4 +132,21 @@ describe('Gestion de l’éditeur', () => {
     expect(closed.editingBlockId).toBeNull()
     expect(closed.selectedBlockId).toBe(id)
   })
+
+  it('enregistre un bloc en conservant le panneau ouvert', () => {
+    const state = initialState()
+    const block = { ...state.cv.blocks[0], title: 'Nouveau titre', visible: false }
+    const opened = cvReducer(state, { type: 'openEditor', blockId: block.id })
+    const result = cvReducer(opened, { type: 'update', block })
+    expect(result.cv.blocks[0]).toMatchObject({ title: 'Nouveau titre', visible: false })
+    expect(result.editingBlockId).toBe(block.id)
+    expect(state.cv.blocks[0].title).not.toBe('Nouveau titre')
+  })
+
+  it('modifie la mise en page en appliquant les bornes', () => {
+    const state = initialState()
+    const result = cvReducer(state, { type: 'setLayout', layout: { columnSplit: 100 } })
+    expect(result.cv.layout).toEqual({ columnSplit: 80, headerHeight: 25 })
+    expect(state.cv.layout.columnSplit).toBe(34)
+  })
 })

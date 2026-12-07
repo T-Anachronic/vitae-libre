@@ -1,6 +1,16 @@
 import { blockLabels } from './labels'
 import { templates } from './templates'
-import type { Basics, Block, BlockType, Cv, CvStatus, TemplateId, VisibleField, ZoneId } from './types'
+import type { Basics, Block, BlockType, Cv, CvLayout, CvStatus, TemplateId, VisibleField, ZoneId } from './types'
+
+export function defaultLayout(templateId: TemplateId): CvLayout {
+  const columnSplit: Record<TemplateId, number> = {
+    'lateral-gauche': 34,
+    'lateral-droite': 66,
+    'une-colonne': 50,
+    'bandeau-deux-colonnes': 50,
+  }
+  return { columnSplit: columnSplit[templateId], headerHeight: 25 }
+}
 
 function emptyField(): VisibleField {
   return { value: '', visible: true }
@@ -53,6 +63,7 @@ export function createEmptyCv(name: string): Cv {
     name,
     status: 'en-cours',
     templateId: 'lateral-gauche',
+    layout: defaultLayout('lateral-gauche'),
     createdAt: now,
     updatedAt: now,
     basics: emptyBasics(),
@@ -125,10 +136,25 @@ export function setTemplate(cv: Cv, templateId: TemplateId): Cv {
   const result = copyCv(cv)
   const template = templates[templateId]
   result.templateId = templateId
+  result.layout = defaultLayout(templateId)
   for (const block of result.blocks) {
     if (!template.zones.some((zone) => zone.id === block.zone)) block.zone = template.fallbackZone
   }
   return result
+}
+
+export function setLayout(cv: Cv, partial: Partial<CvLayout>): Cv {
+  const { columnSplit = cv.layout.columnSplit, headerHeight = cv.layout.headerHeight } = partial
+  if (!Number.isFinite(columnSplit) || !Number.isFinite(headerHeight)) {
+    throw new RangeError('Les dimensions doivent être des nombres finis.')
+  }
+  return {
+    ...copyCv(cv),
+    layout: {
+      columnSplit: Math.min(80, Math.max(20, columnSplit)),
+      headerHeight: Math.min(40, Math.max(12, headerHeight)),
+    },
+  }
 }
 
 export function setStatus(cv: Cv, status: CvStatus): Cv {

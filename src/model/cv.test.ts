@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   addBlock, createBlock, createEmptyCv, duplicateBlock, duplicateCv, moveBlock,
-  moveBlockToZone, removeBlock, renameCv, setStatus, setTemplate, updateBlock,
+  moveBlockToZone, removeBlock, renameCv, setStatus, setTemplate, updateBlock, defaultLayout, setLayout,
 } from './cv'
 import { blockLabels } from './labels'
 import { templates } from './templates'
@@ -125,6 +125,36 @@ describe('Modèle de CV', () => {
     const banner = setTemplate(result, 'bandeau-deux-colonnes')
     expect(banner.blocks).toEqual(result.blocks.map((block) => ({ ...block, zone: 'col1' })))
     expect(cv.blocks[0].zone).toBe('side')
+  })
+
+  it('initialise les valeurs de mise en page selon le modèle', () => {
+    expect(defaultLayout('lateral-gauche')).toEqual({ columnSplit: 34, headerHeight: 25 })
+    expect(defaultLayout('lateral-droite')).toEqual({ columnSplit: 66, headerHeight: 25 })
+    expect(defaultLayout('bandeau-deux-colonnes')).toEqual({ columnSplit: 50, headerHeight: 25 })
+    expect(defaultLayout('une-colonne')).toEqual({ columnSplit: 50, headerHeight: 25 })
+    expect(createEmptyCv('CV').layout).toEqual(defaultLayout('lateral-gauche'))
+    expect(createExampleCv().layout).toEqual(defaultLayout('lateral-gauche'))
+  })
+
+  it('borne les valeurs de mise en page sans modifier le CV', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+    const cv = createEmptyCv('CV')
+    vi.setSystemTime(new Date('2026-01-02T00:00:00.000Z'))
+    expect(setLayout(cv, { columnSplit: -5, headerHeight: 100 })).toMatchObject({
+      layout: { columnSplit: 20, headerHeight: 40 }, updatedAt: '2026-01-02T00:00:00.000Z',
+    })
+    expect(setLayout(cv, { columnSplit: 99, headerHeight: 0 }).layout).toEqual({ columnSplit: 80, headerHeight: 12 })
+    expect(setLayout(cv, { columnSplit: 55 }).layout).toEqual({ columnSplit: 55, headerHeight: 25 })
+    expect(cv.layout).toEqual({ columnSplit: 34, headerHeight: 25 })
+    expect(() => setLayout(cv, { columnSplit: Number.NaN })).toThrow(RangeError)
+  })
+
+  it('réinitialise la mise en page lors du changement de modèle', () => {
+    const cv = setLayout(createEmptyCv('CV'), { columnSplit: 70, headerHeight: 32 })
+    expect(setTemplate(cv, 'lateral-droite').layout).toEqual(defaultLayout('lateral-droite'))
+    expect(setTemplate(cv, 'bandeau-deux-colonnes').layout).toEqual(defaultLayout('bandeau-deux-colonnes'))
+    expect(cv.layout).toEqual({ columnSplit: 70, headerHeight: 32 })
   })
 
   it('change le statut', () => {

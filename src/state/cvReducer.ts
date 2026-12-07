@@ -1,5 +1,5 @@
-import { addBlock, duplicateBlock, moveBlock, moveBlockToZone, removeBlock, updateBlock } from '../model/cv'
-import type { BlockType, Cv, ZoneId } from '../model/types'
+import { addBlock, duplicateBlock, moveBlock, moveBlockToZone, removeBlock, setLayout, updateBlock } from '../model/cv'
+import type { Block, BlockType, Cv, CvLayout, ZoneId } from '../model/types'
 
 export type CvState = {
   cv: Cv
@@ -19,6 +19,8 @@ export type CvAction =
   | { type: 'select'; blockId: string | null }
   | { type: 'openEditor'; blockId: string }
   | { type: 'closeEditor' }
+  | { type: 'update'; block: Block }
+  | { type: 'setLayout'; layout: Partial<CvLayout> }
 
 export function cvReducer(state: CvState, action: CvAction): CvState {
   switch (action.type) {
@@ -65,5 +67,9 @@ export function cvReducer(state: CvState, action: CvAction): CvState {
       return { ...state, selectedBlockId: action.blockId, editingBlockId: action.blockId }
     case 'closeEditor':
       return { ...state, editingBlockId: null }
+    case 'update':
+      return { ...state, cv: updateBlock(state.cv, action.block) }
+    case 'setLayout':
+      return { ...state, cv: setLayout(state.cv, action.layout) }
   }
 }
