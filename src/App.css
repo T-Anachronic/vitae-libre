@@ -328,6 +328,7 @@ button:not(:disabled) { cursor: pointer; }
 
 .page-block-content.continued { padding-top: 0; }
 .export-hint { margin: 4px 0; padding: 4px 12px; max-width: 240px; color: #57606A; font-size: 12px; line-height: 1.4; }
+.export-progress { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: max-content; padding: 7px 10px; border: 1px solid #D0D7DE; border-radius: 6px; background: white; color: #57606A; font-size: 12px; box-shadow: 0 3px 12px #1f232820; }
 .export-notice { display: flex; gap: 12px; align-items: center; padding: 6px 16px; background: #E6F4EA; color: #1E4620; font-size: 13px; }
 .export-notice button { padding: 2px 10px; }
 

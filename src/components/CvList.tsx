@@ -5,13 +5,20 @@ import { templates } from '../model/templates'
 import type { Cv, CvLanguage, CvStatus, TemplateId } from '../model/types'
 import { backupFileName, serializeBackup } from '../model/backup'
 import { deleteCv, getMeta, listCvs, saveCv, setMeta } from '../storage/cvStore'
-import { downloadText } from '../storage/download'
+import { downloadBlob, downloadText } from '../storage/download'
 import { backupIsStale, formatBackupDate, formatCvDate } from './cvListDate'
 import { ImportDropZone } from './ImportDropZone'
 
 async function exportCvs(cvs: Cv[]) {
   downloadText(backupFileName(cvs), serializeBackup(cvs))
   await setMeta('lastBackupAt', new Date().toISOString())
+}
+
+async function exportWord(cv: Cv) {
+  const { buildDocx } = await import('../export/docx')
+  const blob = await buildDocx(cv)
+  downloadBlob(`${cv.name}.docx`, blob)
+  if (cv.status !== 'archive' && cv.status !== 'exporte') await saveCv(setStatus(cv, 'exporte'))
 }
 
 function ImportDialog({ close, imported }: { close: () => void; imported: () => void }) {
@@ -98,6 +105,7 @@ function CvRow({ cv, change }: { cv: Cv; change: (operation: () => Promise<void>
       })}>Version {cv.language === 'fr' ? 'anglaise' : 'française'}</button>
       <button type="button" onClick={rename}>Renommer</button>
       <button type="button" onClick={() => change(() => exportCvs([cv]))}>Exporter .json</button>
+      <button type="button" onClick={() => change(() => exportWord(cv))}>Exporter Word</button>
       <label><span className="visually-hidden">Changer l'état de {cv.name}</span>
         <select value={cv.status} onChange={(event) => change(() => saveCv(setStatus(cv, event.target.value as CvStatus)))}>
           <option value="en-cours">En cours</option><option value="termine">Terminé</option>

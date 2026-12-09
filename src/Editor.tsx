@@ -19,7 +19,7 @@ import { blockHasInvalidPeriod } from './components/dateValidation'
 import { ImportDropZone } from './components/ImportDropZone'
 import { backupFileName, serializeBackup } from './model/backup'
 import { setMeta } from './storage/cvStore'
-import { downloadText } from './storage/download'
+import { downloadBlob, downloadText } from './storage/download'
 import { useAutoSave } from './state/useAutoSave'
 import './App.css'
 
@@ -33,8 +33,13 @@ const panels: { id: Panel; label: string; icon: IconName }[] = [
   { id: 'information', label: 'Mes infos', icon: 'information' },
 ]
 
-function ExportMenu({ exportJson, exportPdf }: { exportJson: () => Promise<void>; exportPdf: () => Promise<void> }) {
+function ExportMenu({ exportJson, exportPdf, exportWord }: {
+  exportJson: () => Promise<void>
+  exportPdf: () => Promise<void>
+  exportWord: () => Promise<void>
+}) {
   const [open, setOpen] = useState(false)
+  const [wordBusy, setWordBusy] = useState(false)
   const [error, setError] = useState('')
   const wrapper = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -68,8 +73,17 @@ function ExportMenu({ exportJson, exportPdf }: { exportJson: () => Promise<void>
         })
       }}>PDF</button>
       <p role="none" className="export-hint">Dans la fenêtre d'impression, choisis « Enregistrer au format PDF ». Meilleur résultat avec Chrome ou Edge.</p>
-      <button type="button" role="menuitem" aria-disabled="true" disabled>Word (.docx) <small>bientôt</small></button>
+      <button type="button" role="menuitem" disabled={wordBusy} onClick={() => {
+        setError('')
+        setWordBusy(true)
+        void exportWord().then(close).catch((reason: unknown) => {
+          console.error('Export Word impossible :', reason)
+          setError("Le fichier Word n'a pas pu être créé.")
+        }).finally(() => setWordBusy(false))
+      }}>Word (.docx)</button>
+      <p role="none" className="export-hint">Modifiable dans Word, LibreOffice ou Pages. Les coupures de page peuvent différer de l'aperçu.</p>
     </div>}
+    {wordBusy && <span className="export-progress" role="status">Préparation du fichier Word…</span>}
     {error && <span role="alert" className="list-error">{error}</span>}
   </div>
 }
@@ -185,6 +199,14 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
     }
   }
 
+  function markAsExported(previousStatus: CvStatus) {
+    if (previousStatus === 'exporte' || previousStatus === 'archive') return
+    dispatchCv({ type: 'setStatus', status: 'exporte' })
+    setExportNotice({ previous: previousStatus })
+    if (exportTimer.current) clearTimeout(exportTimer.current)
+    exportTimer.current = setTimeout(() => setExportNotice(null), 8000)
+  }
+
   async function exportPdf() {
     if (dirty && !window.confirm('Fermer sans enregistrer ?')) return
     await flush()
@@ -199,13 +221,22 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
     document.title = currentCvRef.current.name
     window.addEventListener('afterprint', () => {
       document.title = previousTitle
-      if (previousStatus === 'exporte' || previousStatus === 'archive') return
-      dispatchCv({ type: 'setStatus', status: 'exporte' })
-      setExportNotice({ previous: previousStatus })
-      if (exportTimer.current) clearTimeout(exportTimer.current)
-      exportTimer.current = setTimeout(() => setExportNotice(null), 8000)
+      markAsExported(previousStatus)
     }, { once: true })
     window.print()
+  }
+
+  async function exportWord() {
+    if (dirty) {
+      saveDraft()
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    }
+    if (!(await flush())) throw new Error("Le CV n'a pas pu être enregistré.")
+    const current = currentCvRef.current
+    const { buildDocx } = await import('./export/docx')
+    const blob = await buildDocx(current)
+    downloadBlob(`${current.name}.docx`, blob)
+    markAsExported(current.status)
   }
 
   function undoExport() {
@@ -354,7 +385,7 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
               const current = currentCvRef.current
               downloadText(backupFileName([current]), serializeBackup([current]))
               await setMeta('lastBackupAt', new Date().toISOString())
-            }} exportPdf={exportPdf} />
+            }} exportPdf={exportPdf} exportWord={exportWord} />
           </div>
         </header>
         {exportNotice && <div className="export-notice" role="status">CV marqué comme exporté

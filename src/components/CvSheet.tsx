@@ -98,9 +98,14 @@ export function CvSheet({ cv, selectedBlockId, selectedButtonRef, editing, activ
     <div className="sheet-viewport" ref={viewportRef}>
       <p className="preview-heading">Aperçu A4 · modèle {template.name}</p>
       {(pages.length > 1 || tooLong) && <div className="sheet-banner" role="status">
-        {pages.length === 2 && <p className="info">Ton CV fait 2 pages.</p>}
-        {pages.length >= 3 && <p className="warning">Ton CV fait {pages.length} pages : un CV tient idéalement sur 1 ou 2 pages. Pense à raccourcir.</p>}
-        {tooLong && <p className="warning">Le bloc « {tooLongTitle} » est plus long qu'une page entière.</p>}
+        {/* Les alertes de pages suivent la langue du CV */}
+        {pages.length === 2 && <p className="info">{cv.language === 'en' ? 'Your CV is 2 pages long.' : 'Ton CV fait 2 pages.'}</p>}
+        {pages.length >= 3 && <p className="warning">{cv.language === 'en'
+          ? `Your CV is ${pages.length} pages long: a CV ideally fits on 1 or 2 pages. Consider shortening it.`
+          : `Ton CV fait ${pages.length} pages : un CV tient idéalement sur 1 ou 2 pages. Pense à raccourcir.`}</p>}
+        {tooLong && <p className="warning">{cv.language === 'en'
+          ? `The “${tooLongTitle}” block is longer than a full page.`
+          : `Le bloc « ${tooLongTitle} » est plus long qu'une page entière.`}</p>}
       </div>}
       <SheetScaleContext.Provider value={scale}>
         <div className="sheet-scaler" style={{ width: PAGE_WIDTH * scale, height: sheetHeight * scale, ['--scale' as string]: scale }}>
