@@ -16,6 +16,10 @@ import type { DragSource, DropTarget } from './components/pageUtils'
 import { BasicsForm } from './components/BasicsForm'
 import { EditorPanel } from './components/EditorPanel'
 import { blockHasInvalidPeriod } from './components/dateValidation'
+import { ImportDropZone } from './components/ImportDropZone'
+import { backupFileName, serializeBackup } from './model/backup'
+import { setMeta } from './storage/cvStore'
+import { downloadText } from './storage/download'
 import { useAutoSave } from './state/useAutoSave'
 import './App.css'
 
@@ -28,6 +32,40 @@ const panels: { id: Panel; label: string; icon: IconName }[] = [
   { id: 'import', label: 'Importer', icon: 'import' },
   { id: 'information', label: 'Mes infos', icon: 'information' },
 ]
+
+function ExportMenu({ exportJson }: { exportJson: () => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  const wrapper = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const jsonItem = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (open) jsonItem.current?.focus() }, [open])
+  useEffect(() => {
+    if (!open) return
+    function outside(event: MouseEvent) { if (!wrapper.current?.contains(event.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', outside)
+    return () => document.removeEventListener('mousedown', outside)
+  }, [open])
+  function close() { setOpen(false); trigger.current?.focus() }
+  return <div className="export-menu" ref={wrapper} onKeyDown={(event) => {
+    if (event.key === 'Escape' && open) { event.stopPropagation(); close() }
+  }}>
+    <button ref={trigger} type="button" className="export-trigger" aria-haspopup="menu" aria-expanded={open}
+      onClick={() => { setError(''); setOpen(!open) }}>Exporter</button>
+    {open && <div role="menu" className="export-popup">
+      <button ref={jsonItem} type="button" role="menuitem" onClick={() => {
+        exportJson().then(close).catch((reason: unknown) => {
+          console.error('Export impossible :', reason)
+          setError("Impossible d'exporter. Réessaie.")
+          setOpen(false)
+        })
+      }}>Copie de secours (.json)</button>
+      <button type="button" role="menuitem" aria-disabled="true" disabled>PDF <small>bientôt</small></button>
+      <button type="button" role="menuitem" aria-disabled="true" disabled>Word (.docx) <small>bientôt</small></button>
+    </div>}
+    {error && <span role="alert" className="list-error">{error}</span>}
+  </div>
+}
 
 function Editor({ initialCv, setNavigationGuard, unavailable }: {
   initialCv: Cv
@@ -273,7 +311,12 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
               status === 'failed' ? <>Échec de l'enregistrement <button type="button" onClick={retry}>Réessayer</button></> :
                 savedNotice === cv ? 'Enregistré ✓' : `✓ Enregistré à ${savedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`}</span>}
             <button type="button" className="save-editor header-save" disabled={unavailable} onClick={() => { void saveNow() }}>Enregistrer</button>
-            <span className="future-action"><button type="button" disabled>Exporter</button><small>Phase 2</small></span>
+            <ExportMenu exportJson={async () => {
+              await flush()
+              const current = currentCvRef.current
+              downloadText(backupFileName([current]), serializeBackup([current]))
+              await setMeta('lastBackupAt', new Date().toISOString())
+            }} />
           </div>
         </header>
         {languageNotice && <div className="language-notice" role="status">{languageNotice}</div>}
@@ -313,9 +356,13 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
                 </div>
               </form>
             ) : (
-              <div className="coming-soon">
+              panel === 'import' ? <div className="import-panel">
+                <h1>Importer</h1>
+                <ImportDropZone />
+                <p className="import-hint">Word et PDF arrivent en Phase 3.</p>
+              </div> : <div className="coming-soon">
                 <h1>{panels.find((item) => item.id === panel)?.label}</h1>
-                <p>{panel === 'import' ? 'Importer un CV (.json, Word ou PDF) arrive en Phase 2' : 'Arrive bientôt · Phase 2'}</p>
+                <p>Arrive bientôt · Phase 2</p>
               </div>
             )}
           </section>

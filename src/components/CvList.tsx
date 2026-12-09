@@ -3,8 +3,26 @@ import { createEmptyCv, duplicateCv, duplicateCvInLanguage, renameCv, setStatus 
 import { createExampleCv } from '../model/example'
 import { templates } from '../model/templates'
 import type { Cv, CvLanguage, CvStatus, TemplateId } from '../model/types'
-import { deleteCv, listCvs, saveCv } from '../storage/cvStore'
-import { formatCvDate } from './cvListDate'
+import { backupFileName, serializeBackup } from '../model/backup'
+import { deleteCv, getMeta, listCvs, saveCv, setMeta } from '../storage/cvStore'
+import { downloadText } from '../storage/download'
+import { backupIsStale, formatBackupDate, formatCvDate } from './cvListDate'
+import { ImportDropZone } from './ImportDropZone'
+
+async function exportCvs(cvs: Cv[]) {
+  downloadText(backupFileName(cvs), serializeBackup(cvs))
+  await setMeta('lastBackupAt', new Date().toISOString())
+}
+
+function ImportDialog({ close, imported }: { close: () => void; imported: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return <dialog ref={dialog} className="new-cv-dialog" onClose={close}>
+    <div className="dialog-heading"><h2>Importer une copie de secours</h2><button type="button" aria-label="Fermer" onClick={() => dialog.current?.close()}>✕</button></div>
+    <ImportDropZone onImported={imported} />
+    <div className="dialog-footer"><button type="button" className="cancel-editor" onClick={() => dialog.current?.close()}>Fermer</button></div>
+  </dialog>
+}
 
 const statuses: Record<CvStatus, string> = {
   'en-cours': 'En cours', termine: 'Terminé', exporte: 'Exporté', archive: 'Archivé',
@@ -79,6 +97,7 @@ function CvRow({ cv, change }: { cv: Cv; change: (operation: () => Promise<void>
         window.location.hash = `#/cv/${encodeURIComponent(copy.id)}`
       })}>Version {cv.language === 'fr' ? 'anglaise' : 'française'}</button>
       <button type="button" onClick={rename}>Renommer</button>
+      <button type="button" onClick={() => change(() => exportCvs([cv]))}>Exporter .json</button>
       <label><span className="visually-hidden">Changer l'état de {cv.name}</span>
         <select value={cv.status} onChange={(event) => change(() => saveCv(setStatus(cv, event.target.value as CvStatus)))}>
           <option value="en-cours">En cours</option><option value="termine">Terminé</option>
@@ -103,12 +122,19 @@ export function CvList({ message }: { message: string }) {
   const [cvs, setCvs] = useState<Cv[]>([])
   const [loading, setLoading] = useState(true)
   const [dialog, setDialog] = useState(false)
+  const [importDialog, setImportDialog] = useState(false)
+  const [lastBackup, setLastBackup] = useState<unknown>(null)
   const [error, setError] = useState('')
 
-  async function refresh() { setCvs(await listCvs()) }
+  async function refresh() {
+    setCvs(await listCvs())
+    setLastBackup(await getMeta('lastBackupAt'))
+  }
   useEffect(() => {
     let active = true
-    listCvs().then((items) => { if (active) setCvs(items) }).catch((reason: unknown) => {
+    Promise.all([listCvs(), getMeta('lastBackupAt')]).then(([items, backup]) => {
+      if (active) { setCvs(items); setLastBackup(backup) }
+    }).catch((reason: unknown) => {
       console.error('Lecture des CV impossible :', reason)
       if (active) setError('Impossible de lire les CV.')
     }).finally(() => { if (active) setLoading(false) })
@@ -124,14 +150,20 @@ export function CvList({ message }: { message: string }) {
   const archived = cvs.filter((cv) => cv.status === 'archive')
   return <main className="cv-list-page">
     <header className="list-heading"><div><h1>Mes CV</h1><p>Tous tes CV, enregistrés dans ce navigateur.</p></div>
-      {!loading && cvs.length > 0 && <button type="button" className="primary-button" onClick={() => setDialog(true)}>+ Nouveau CV</button>}</header>
+      {!loading && cvs.length > 0 && <div className="list-actions">
+        <button type="button" className="secondary-button" onClick={() => setImportDialog(true)}>Importer</button>
+        <button type="button" className="secondary-button" onClick={() => change(() => exportCvs(cvs))}>Tout sauvegarder</button>
+        <button type="button" className="primary-button" onClick={() => setDialog(true)}>+ Nouveau CV</button></div>}</header>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert" className="list-error">{error}</p>}
     {loading ? <p>Chargement…</p> : cvs.length === 0 ? <div className="empty-cvs"><h2>Crée ton premier CV</h2>
-      <button type="button" className="primary-button" onClick={() => setDialog(true)}>+ Nouveau CV</button></div> :
+      <button type="button" className="primary-button" onClick={() => setDialog(true)}>+ Nouveau CV</button>
+      <p><button type="button" className="link-button" onClick={() => setImportDialog(true)}>ou importer une copie de secours</button></p></div> :
       <>{active.length > 0 && <CvTable cvs={active} change={change} />}
         {archived.length > 0 && <details className="archived-cvs"><summary>Archivés ({archived.length})</summary><CvTable cvs={archived} change={change} /></details>}</>}
-    <p className="list-footnote">Tes CV restent dans ce navigateur. Si tu vides les données du navigateur, ils seront effacés : pense à exporter un .json de secours (bientôt disponible).</p>
+    <p className="list-footnote">Tes CV restent dans ce navigateur. Dernière copie de secours : {formatBackupDate(lastBackup)}.
+      {backupIsStale(lastBackup) && <> <span className="backup-warning">Pense à faire « Tout sauvegarder ».</span></>}</p>
+    {importDialog && <ImportDialog close={() => setImportDialog(false)} imported={() => { void refresh() }} />}
     {dialog && <NewCvDialog close={() => setDialog(false)} created={async (cv) => {
       await saveCv(cv)
       window.location.hash = `#/cv/${encodeURIComponent(cv.id)}`

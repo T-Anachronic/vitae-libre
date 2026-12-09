@@ -295,3 +295,21 @@ button:not(:disabled) { cursor: pointer; }
 .template-thumbnail .thumbnail-side, .template-thumbnail .thumbnail-header { background: #e7eff7; }
 .template-help { color: #57606A; font-size: 13px; }
 .dialog-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+.export-menu { position: relative; }
+.export-trigger { min-height: 36px; padding: 0 12px; border: 1px solid #d8dee4; border-radius: 6px; background: white; color: #1f2328; }
+.export-popup { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column; min-width: 220px; padding: 4px; background: white; border: 1px solid #d8dee4; border-radius: 8px; box-shadow: 0 8px 24px #1f232826; }
+.export-popup button { min-height: 36px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
+.export-popup button:hover:not(:disabled), .export-popup button:focus-visible { background: #eef3f8; }
+.export-popup button:disabled { color: #6e7781; }
+.export-popup small { margin-left: 6px; font-size: 11px; }
+.import-panel { padding: 20px; }
+.import-hint { color: #57606A; font-size: 13px; }
+.drop-zone { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 28px 16px; border: 2px dashed #8c959f; border-radius: 8px; background: #F7F8FA; color: #1f2328; text-align: center; cursor: pointer; }
+.drop-zone:hover:not(:disabled), .drop-zone.over { border-color: #2F5D8A; background: #eef3f8; }
+.import-result { margin-top: 12px; min-height: 1.5em; }
+.open-imported { font-weight: 600; }
+.list-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.secondary-button { min-height: 40px; padding: 8px 14px; border: 1px solid #d8dee4; border-radius: 6px; background: white; color: #1f2328; font-weight: 600; }
+.link-button { border: 0; background: none; color: #2F5D8A; text-decoration: underline; cursor: pointer; }
+.backup-warning { color: #9a6700; font-weight: 600; }
