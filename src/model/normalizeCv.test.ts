@@ -16,7 +16,7 @@ describe('Création et lecture des CV', () => {
     const copy = structuredClone(source)
     const result = normalizeCv(source)
     expect(result).toMatchObject({ language: 'fr', status: 'en-cours', templateId: 'm1',
-      layout: { columnSplit: 34, headerHeight: 18, topHeight: 14, bottomHeight: 22, footerHeight: 12 },
+      layout: { columnSplit: 34, headerHeight: 8, topHeight: 6, bottomHeight: 10, footerHeight: 6 },
       basics: { name: { value: '', visible: true } } })
     expect(result?.blocks[0]).toMatchObject({ id: 'b', title: 'Titre / Accroche', zone: 'main' })
     const block = result?.blocks[0]

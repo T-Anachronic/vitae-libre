@@ -21,13 +21,13 @@ export type PageGrid = {
 }
 
 function splitColumns(template: Template, layout: CvLayout): string {
-  if (template.columns === 'one') return '100%'
+  if (template.columns === 'one' && !template.bottomSplit) return '100%'
   if (template.columns === 'two') return `${layout.columnSplit}% ${100 - layout.columnSplit}%`
   return `${layout.columnSplit}% ${100 - layout.columnSplit}%`
 }
 
 function columnArea(template: Template): string {
-  if (template.columns === 'one') return 'main'
+  if (template.columns === 'one') return template.bottomSplit ? 'main main' : 'main'
   if (template.columns === 'two') return 'col1 col2'
   return template.columns === 'side-left' ? 'side main' : 'main side'
 }
@@ -43,7 +43,7 @@ function bandRows(template: Template, layout: CvLayout): { zone: ZoneId; height:
 
 export function pageGrid(template: Template, layout: CvLayout, pageIndex: number): PageGrid {
   const gridTemplateColumns = splitColumns(template, layout)
-  const count = template.columns === 'one' ? 1 : 2
+  const count = template.columns === 'one' && !template.bottomSplit ? 1 : 2
   if (pageIndex > 0) {
     const area = columnArea(template)
     return {
@@ -79,7 +79,8 @@ export function pageGrid(template: Template, layout: CvLayout, pageIndex: number
     areas.push(`"${columnArea(template)}"`)
     for (const band of after) {
       rows.push(`${band.height}%`)
-      areas.push(`"${count === 1 ? band.zone : `${band.zone} ${band.zone}`}"`)
+      const split = band.zone === 'bottom' && template.bottomSplit
+      areas.push(`"${count === 1 ? band.zone : split ? 'bottom bottom2' : `${band.zone} ${band.zone}`}"`)
     }
   }
   return { gridTemplateColumns, gridTemplateRows: rows.join(' '), gridTemplateAreas: areas.join(' ') }
@@ -107,7 +108,9 @@ export function zoneWidthPercents(templateId: TemplateId, layout: CvLayout): Par
   const result: Partial<Record<ZoneId, number>> = {}
   for (const zone of templateZones(template)) {
     // Avec une colonne étroite pleine hauteur, les bandes n'occupent que la grande colonne
-    if (zone.width === 'full' && template.sideFullHeight && template.columns !== 'one') {
+    if (zone.id === 'bottom' && template.bottomSplit) result[zone.id] = layout.columnSplit
+    else if (zone.id === 'bottom2') result[zone.id] = 100 - layout.columnSplit
+    else if (zone.width === 'full' && template.sideFullHeight && template.columns !== 'one') {
       result[zone.id] = template.columns === 'side-left' ? 100 - layout.columnSplit : layout.columnSplit
     } else if (zone.width === 'full') result[zone.id] = 100
     else if (zone.id === 'col1' || zone.id === 'side' && template.columns === 'side-left' ||
@@ -127,7 +130,8 @@ export function pageCapacity(templateId: TemplateId, layout: CvLayout): PageCapa
   const next: PageCapacity['next'] = {}
   const columnHeight = Math.max(0, 100 - bands.reduce((sum, band) => sum + band.height, 0))
   for (const zone of templateZones(template)) {
-    if (isFirstPageOnly(zone.id)) first[zone.id] = innerBand(PAGE_HEIGHT * (bands.find((band) => band.zone === zone.id)?.height ?? 0) / 100)
+    const band = zone.id === 'bottom2' ? 'bottom' : zone.id
+    if (isFirstPageOnly(zone.id)) first[zone.id] = innerBand(PAGE_HEIGHT * (bands.find((item) => item.zone === band)?.height ?? 0) / 100)
     else {
       first[zone.id] = inner(PAGE_HEIGHT * (template.sideFullHeight && zone.id === 'side' ? 100 : columnHeight) / 100)
       next[zone.id] = inner(PAGE_HEIGHT)
@@ -146,21 +150,24 @@ export function bandMinimums(templateId: TemplateId, contentPx: Partial<Record<Z
   const result: Partial<Record<ZoneId, number>> = {}
   for (const [zone, , flag] of bandAxis) {
     if (!template[flag]) continue
-    const content = contentPx[zone] ?? 0
-    result[zone] = content > 0 ? Math.ceil((content + ZONE_BORDER + BAND_PAD_TOP + BAND_PAD_BOTTOM) / PAGE_HEIGHT * 100) : 0
+    // Bas coupé en deux : la bande suit la plus haute des deux colonnes
+    const content = Math.max(contentPx[zone] ?? 0, zone === 'bottom' ? contentPx.bottom2 ?? 0 : 0)
+    // Au dixième de pourcent près : la bande colle au contenu, sans bande vide en dessous
+    result[zone] = content > 0 ? Math.ceil((content + ZONE_BORDER + BAND_PAD_TOP + BAND_PAD_BOTTOM) / PAGE_HEIGHT * 1000) / 10 : 0
   }
   return result
 }
 
 // Mise en page réellement affichée : une bande n'est jamais plus petite que son contenu.
-// Si les bandes pleines dépassent 90 % de la page, la dernière bande est réduite et son débordement est signalé.
+// Le contenu passe avant le confort : si les bandes pleines prennent toute la page 1, les colonnes continuent en page 2.
+// Seule une bande plus haute qu'une page entière est réduite, et son débordement est signalé.
 export function fitLayout(templateId: TemplateId, layout: CvLayout, minimums: Partial<Record<ZoneId, number>>): CvLayout {
   const template = templates[templateId]
   const result = { ...layout }
   const present = bandAxis.filter(([, , flag]) => template[flag])
   for (const [zone, key] of present) result[key] = Math.max(result[key], minimums[zone] ?? 0)
   for (const [, key] of [...present].reverse()) {
-    const excess = present.reduce((sum, [, item]) => sum + result[item], 0) - 90
+    const excess = present.reduce((sum, [, item]) => sum + result[item], 0) - 100
     if (excess <= 0) break
     result[key] = Math.max(3, result[key] - excess)
   }

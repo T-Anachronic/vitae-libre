@@ -10,6 +10,12 @@ export type Template = {
   bottom: boolean
   footer: boolean
   sideFullHeight: boolean
+  // La zone du bas est coupée en deux colonnes (bas + bas à droite), réglées par la même ligne que les colonnes
+  bottomSplit: boolean
+  // Côté de la photo dans le bloc Identité ; « none » : le modèle n'affiche pas de photo
+  photo: 'left' | 'right' | 'none'
+  // Largeur par défaut de la colonne de gauche, si elle diffère de la règle générale
+  split?: number
 }
 
 export type TemplateZone = { id: ZoneId; width: 'narrow' | 'wide' | 'full' }
@@ -28,6 +34,8 @@ const t = (
   bottom: false,
   footer: false,
   sideFullHeight: false,
+  bottomSplit: false,
+  photo: 'left',
   ...options,
 })
 
@@ -59,6 +67,10 @@ export const templateList: Template[] = [
   t(25, 'Étroite gauche pleine hauteur + bandeau + pied', { banner: true, columns: 'side-left', footer: true, sideFullHeight: true }),
   t(26, 'Étroite droite pleine hauteur + bandeau', { banner: true, columns: 'side-right', sideFullHeight: true }),
   t(27, 'Étroite droite pleine hauteur + bandeau + pied', { banner: true, columns: 'side-right', footer: true, sideFullHeight: true }),
+  t(28, 'Photo à gauche + résumé + bas en 2 colonnes', { banner: true, top: true, bottom: true, bottomSplit: true }),
+  t(29, 'Photo à droite + résumé + bas en 2 colonnes', { banner: true, top: true, bottom: true, bottomSplit: true, photo: 'right' }),
+  t(30, 'Sans photo + résumé + bas étroit et large', { banner: true, top: true, bottom: true, bottomSplit: true, photo: 'none', split: 34 }),
+  t(31, 'Photo à gauche + résumé + bas en 2 colonnes + pied', { banner: true, top: true, bottom: true, bottomSplit: true, footer: true }),
 ]
 
 export const templates = Object.fromEntries(templateList.map((template) => [template.id, template])) as Record<TemplateId, Template>
@@ -84,7 +96,8 @@ export function templateZones(template: Template): TemplateZone[] {
     ...(template.banner ? [{ id: 'header' as const, width: 'full' as const }] : []),
     ...(template.top ? [{ id: 'top' as const, width: 'full' as const }] : []),
     ...columnZones(template),
-    ...(template.bottom ? [{ id: 'bottom' as const, width: 'full' as const }] : []),
+    ...(template.bottom && template.bottomSplit ? [{ id: 'bottom' as const, width: 'wide' as const }, { id: 'bottom2' as const, width: 'wide' as const }]
+      : template.bottom ? [{ id: 'bottom' as const, width: 'full' as const }] : []),
     ...(template.footer ? [{ id: 'footer' as const, width: 'full' as const }] : []),
   ]
 }
@@ -96,6 +109,14 @@ export function defaultZoneFor(template: Template, type: BlockType): ZoneId {
     if (zones.has('side')) return 'side'
     if (zones.has('top')) return 'top'
   }
+  // Modèles avec bas en 2 colonnes : résumé en haut, listes courtes en bas (compétences à gauche, langues et loisirs à droite).
+  // Les blocs longs (expériences, formations, etc.) restent dans la zone principale, qui continue en page 2 :
+  // le bas ne tient que sur la page 1 et ne doit jamais déborder.
+  if (template.bottomSplit) {
+    if (type === 'summary' && zones.has('top')) return 'top'
+    if (type === 'skills' || type === 'computerSkills') return 'bottom'
+    if (type === 'softSkills' || type === 'languages' || type === 'interests') return 'bottom2'
+  }
   if (type === 'skills' || type === 'computerSkills' || type === 'softSkills' ||
     type === 'languages' || type === 'interests') {
     if (zones.has('side')) return 'side'
@@ -106,7 +127,7 @@ export function defaultZoneFor(template: Template, type: BlockType): ZoneId {
 }
 
 export function isFirstPageOnly(zone: ZoneId): boolean {
-  return zone === 'header' || zone === 'top' || zone === 'bottom' || zone === 'footer'
+  return zone === 'header' || zone === 'top' || zone === 'bottom' || zone === 'bottom2' || zone === 'footer'
 }
 
 export function migrationTemplateId(value: unknown): TemplateId {

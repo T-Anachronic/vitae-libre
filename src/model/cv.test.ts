@@ -276,7 +276,7 @@ describe('Modèle de CV', () => {
   })
 
   it('initialise les valeurs de mise en page selon le modèle', () => {
-    const bands = { headerHeight: 18, topHeight: 14, bottomHeight: 22, footerHeight: 12 }
+    const bands = { headerHeight: 8, topHeight: 6, bottomHeight: 10, footerHeight: 6 }
     expect(defaultLayout('m1')).toEqual({ columnSplit: 34, ...bands })
     expect(defaultLayout('m3')).toEqual({ columnSplit: 66, ...bands })
     expect(defaultLayout('m16')).toEqual({ columnSplit: 34, ...bands })
@@ -294,20 +294,21 @@ describe('Modèle de CV', () => {
       layout: { columnSplit: 25, headerHeight: 60 }, updatedAt: '2026-01-02T00:00:00.000Z',
     })
     expect(setLayout(cv, { columnSplit: 99, headerHeight: 0 }).layout).toEqual({
-      columnSplit: 75, headerHeight: 5, topHeight: 14, bottomHeight: 22, footerHeight: 12,
+      columnSplit: 75, headerHeight: 5, topHeight: 6, bottomHeight: 10, footerHeight: 6,
     })
     expect(setLayout(cv, { columnSplit: 55 }).layout).toEqual({
-      columnSplit: 55, headerHeight: 18, topHeight: 14, bottomHeight: 22, footerHeight: 12,
+      columnSplit: 55, headerHeight: 8, topHeight: 6, bottomHeight: 10, footerHeight: 6,
     })
     expect(cv.layout).toEqual({
-      columnSplit: 34, headerHeight: 18, topHeight: 14, bottomHeight: 22, footerHeight: 12,
+      columnSplit: 34, headerHeight: 8, topHeight: 6, bottomHeight: 10, footerHeight: 6,
     })
     expect(() => setLayout(cv, { columnSplit: Number.NaN })).toThrow(RangeError)
     // Les bandes d'un modèle laissent toujours au moins 30 % de la page aux colonnes
     const banded = createEmptyCv('CV', 'm22', 'fr')
-    expect(setLayout(banded, { topHeight: 85 }).layout).toMatchObject({ headerHeight: 18, topHeight: 52 })
+    expect(setLayout(banded, { topHeight: 85 }).layout).toMatchObject({ headerHeight: 8, topHeight: 60 })
+    expect(setLayout(setLayout(banded, { headerHeight: 40 }), { topHeight: 60 }).layout).toMatchObject({ headerHeight: 40, topHeight: 30 })
     const stacked = createEmptyCv('CV', 'm12', 'fr')
-    expect(setLayout(stacked, { footerHeight: 85 }).layout).toMatchObject({ bottomHeight: 22, footerHeight: 48 })
+    expect(setLayout(stacked, { footerHeight: 85 }).layout).toMatchObject({ bottomHeight: 10, footerHeight: 60 })
   })
 
   it('réinitialise la mise en page lors du changement de modèle', () => {
@@ -315,7 +316,7 @@ describe('Modèle de CV', () => {
     expect(setTemplate(cv, 'm3').layout).toEqual(defaultLayout('m3'))
     expect(setTemplate(cv, 'm16').layout).toEqual(defaultLayout('m16'))
     expect(cv.layout).toEqual({
-      columnSplit: 70, headerHeight: 32, topHeight: 14, bottomHeight: 22, footerHeight: 12,
+      columnSplit: 70, headerHeight: 32, topHeight: 6, bottomHeight: 10, footerHeight: 6,
     })
   })
 

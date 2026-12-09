@@ -1,6 +1,7 @@
 import { formatBirthDate, formatPeriod } from '../model/dates'
 import { isRichTextEmpty } from '../model/richText'
 import type { Block, Cv, CvLanguage, EducationItem, ExperienceItem, ReferenceItem, SimpleItem } from '../model/types'
+import { templates } from '../model/templates'
 import { RichTextView } from './RichTextView'
 
 type Item = EducationItem | ExperienceItem | SimpleItem | ReferenceItem
@@ -52,11 +53,16 @@ export function BlockContent({ block, cv, part }: { block: Block; cv: Cv; part?:
     const { name, label, email, phone, location, birthDate, drivingLicense, linkedin, website, custom } = cv.basics
     const other = [email, phone, location, { ...birthDate, value: formatBirthDate(birthDate.value, cv.language) },
       drivingLicense, linkedin, website, custom].filter((field) => field.visible && field.value.trim())
-    empty = !(name.visible && name.value.trim()) && !(label.visible && label.value.trim()) && other.length === 0
-    content = <div className="cv-identity">
-      {name.visible && name.value.trim() && <b className="cv-name">{name.value}</b>}
-      {label.visible && label.value.trim() && <div>{label.value}</div>}
-      {other.length > 0 && <div className="cv-contacts">{other.map((field, index) => <span key={index}>{field.value}</span>)}</div>}
+    const side = templates[cv.templateId].photo
+    const photo = side !== 'none' && cv.basics.photo.visible ? cv.basics.photo.dataUrl : null
+    empty = !photo && !(name.visible && name.value.trim()) && !(label.visible && label.value.trim()) && other.length === 0
+    content = <div className={`cv-identity${photo ? ` with-photo photo-${side}` : ''}`}>
+      {photo && <img className="cv-photo" src={photo} alt="" />}
+      <div className="cv-identity-text">
+        {name.visible && name.value.trim() && <b className="cv-name">{name.value}</b>}
+        {label.visible && label.value.trim() && <div>{label.value}</div>}
+        {other.length > 0 && <div className="cv-contacts">{other.map((field, index) => <span key={index}>{field.value}</span>)}</div>}
+      </div>
     </div>
   } else if ('text' in block) {
     empty = isRichTextEmpty(block.text)

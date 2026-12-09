@@ -24,12 +24,11 @@ import { downloadBlob, downloadText } from './storage/download'
 import { useAutoSave } from './state/useAutoSave'
 import './App.css'
 
-type Panel = 'models' | 'blocks' | 'information' | 'layout' | 'photo' | 'import'
+type Panel = 'models' | 'blocks' | 'information' | 'layout' | 'import'
 const panels: { id: Panel; label: string; icon: IconName }[] = [
   { id: 'models', label: 'Modèles', icon: 'models' },
   { id: 'blocks', label: 'Blocs', icon: 'blocks' },
   { id: 'layout', label: 'Mise en page', icon: 'layout' },
-  { id: 'photo', label: 'Photo', icon: 'photo' },
   { id: 'import', label: 'Importer', icon: 'import' },
   { id: 'information', label: 'Mes infos', icon: 'information' },
 ]

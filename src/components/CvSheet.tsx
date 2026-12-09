@@ -126,9 +126,18 @@ export function CvSheet({ cv, selectedBlockId, selectedButtonRef, editing, activ
         {tooLong && <p className="warning">{cv.language === 'en'
           ? `The “${tooLongTitle}” block is longer than a full page.`
           : `Le bloc « ${tooLongTitle} » est plus long qu'une page entière.`}</p>}
-        {overflowingZones.map((zone) => <p className="error" key={zone.id}>{cv.language === 'en'
-          ? `The “${zoneLabels.en[zone.id]}” area overflows: make it bigger or move a block.`
-          : `La zone « ${zoneLabels.fr[zone.id]} » déborde : agrandis-la ou déplace un bloc.`}</p>)}
+        {overflowingZones.map((zone) => {
+          // Une bande ne tient que sur la page 1 : en un clic, son dernier bloc part dans la zone principale, qui continue en page 2
+          const last = cv.blocks.filter((block) => block.zone === zone.id).at(-1)
+          const column = zones.find((item) => item.id === 'main' || item.id === 'col1')?.id
+          return <p className="error" key={zone.id}>{cv.language === 'en'
+            ? `The “${zoneLabels.en[zone.id]}” area is taller than the page.`
+            : `La zone « ${zoneLabels.fr[zone.id]} » est plus haute que la page.`}
+            {last && column && <button type="button" className="banner-action" onClick={() => dispatch({
+              type: 'moveTo', blockId: last.id, zone: column, index: cv.blocks.filter((block) => block.zone === column).length,
+            })}>{cv.language === 'en' ? `Move “${last.title}” to the ${zoneLabels.en[column].toLowerCase()}` : `Déplacer « ${last.title} » dans la ${zoneLabels.fr[column].toLowerCase()}`}</button>}
+          </p>
+        })}
       </div>
       <SheetScaleContext.Provider value={scale}>
         <div className="sheet-scaler" style={{ width: PAGE_WIDTH * scale, height: sheetHeight * scale, ['--scale' as string]: scale }}>
@@ -152,7 +161,7 @@ export function CvSheet({ cv, selectedBlockId, selectedButtonRef, editing, activ
                         selectedBlockId={selectedBlockId} selectedButtonRef={selectedButtonRef} editing={editing}
                         active={active} target={target} dispatch={dispatch} />
                     ))}
-                    {pageIndex === 0 && template.columns !== 'one' && <ZoneSeparator axis="columnSplit" cv={shownCv} pageIndex={pageIndex} dispatch={dispatch} />}
+                    {pageIndex === 0 && (template.columns !== 'one' || template.bottomSplit) && <ZoneSeparator axis="columnSplit" cv={shownCv} pageIndex={pageIndex} dispatch={dispatch} />}
                     {pageIndex === 0 && bandAxes.filter(([zone]) => zones.some((item) => item.id === zone))
                       .map(([zone, axis]) => <ZoneSeparator key={zone} axis={axis} cv={shownCv} minimum={minimums[zone] ?? 0} pageIndex={pageIndex} dispatch={dispatch} />)}
                   </div>

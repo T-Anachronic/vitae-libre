@@ -227,7 +227,7 @@ describe('Gestion de l’éditeur', () => {
     const state = initialState()
     const result = cvReducer(state, { type: 'setLayout', layout: { columnSplit: 100 } })
     expect(result.cv.layout).toEqual({
-      columnSplit: 75, headerHeight: 18, topHeight: 14, bottomHeight: 22, footerHeight: 12,
+      columnSplit: 75, headerHeight: 8, topHeight: 6, bottomHeight: 10, footerHeight: 6,
     })
     expect(state.cv.layout.columnSplit).toBe(34)
   })

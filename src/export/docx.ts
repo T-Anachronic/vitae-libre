@@ -104,6 +104,15 @@ function blockTitle(title: string, language: string, docx: DocxModule): Paragrap
 
 function identityBlock(block: Extract<DocBlock, { kind: 'identity' }>, language: string, docx: DocxModule): Paragraph[] {
   const paragraphs: Paragraph[] = []
+  const photo = block.photo?.match(/^data:image\/(jpeg|png);base64,(.+)$/)
+  if (photo) {
+    const binary = atob(photo[2])
+    const data = Uint8Array.from(binary, (char) => char.charCodeAt(0))
+    paragraphs.push(new docx.Paragraph({
+      children: [new docx.ImageRun({ type: photo[1] === 'png' ? 'png' : 'jpg', data, transformation: { width: 90, height: 90 } })],
+      spacing: { after: 80 },
+    }))
+  }
   if (block.name) paragraphs.push(new docx.Paragraph({
     children: [new docx.TextRun({ text: block.name, bold: true, size: 36, font: 'Arial', color: FONT_COLOR, language: { value: language } })],
     spacing: { after: 40 },
@@ -184,8 +193,10 @@ function structureTable(model: DocModel, cv: Cv, language: string, docx: DocxMod
   const template = templates[cv.templateId]
   const modelZones = new Map(model.zones.map((zone) => [zone.id, zone]))
   const columnZones = templateZones(template).filter((zone) => !isFirstPageOnly(zone.id))
-  const count = columnZones.length
-  const widths = template.columns === 'one'
+  // Bas coupé en deux : le tableau a deux colonnes, la zone principale les occupe toutes les deux
+  const split = template.columns === 'one' && template.bottomSplit
+  const count = split ? 2 : columnZones.length
+  const widths = template.columns === 'one' && !split
     ? [CONTENT_WIDTH]
     : template.columns === 'two'
       ? [Math.floor(CONTENT_WIDTH / 2), CONTENT_WIDTH - Math.floor(CONTENT_WIDTH / 2)]
@@ -217,7 +228,10 @@ function structureTable(model: DocModel, cv: Cv, language: string, docx: DocxMod
     })
   }
   const rows = templateZones(template).flatMap((zone) => {
-    if (!isFirstPageOnly(zone.id)) return []
+    if (!isFirstPageOnly(zone.id) || zone.id === 'bottom2') return []
+    if (zone.id === 'bottom' && template.bottomSplit) {
+      return [new docx.TableRow({ children: [cell(modelZones.get('bottom')!, 0), cell(modelZones.get('bottom2')!, 1)], cantSplit: false })]
+    }
     const full = new docx.TableCell({
       children: zoneParagraphs(modelZones.get(zone.id)!, language, docx),
       width: { size: CONTENT_WIDTH, type: docx.WidthType.DXA },
@@ -228,7 +242,14 @@ function structureTable(model: DocModel, cv: Cv, language: string, docx: DocxMod
   })
   const before = rows.splice(0, template.banner || template.top ? (template.banner ? 1 : 0) + (template.top ? 1 : 0) : 0)
   const columnRow = new docx.TableRow({
-    children: columnZones.map((zone, index) => cell(modelZones.get(zone.id)!, index)),
+    children: split
+      ? [new docx.TableCell({
+        children: zoneParagraphs(modelZones.get('main')!, language, docx),
+        width: { size: CONTENT_WIDTH, type: docx.WidthType.DXA },
+        columnSpan: 2,
+        margins: { top: CELL_PADDING, bottom: CELL_PADDING, left: CELL_PADDING, right: CELL_PADDING },
+      })]
+      : columnZones.map((zone, index) => cell(modelZones.get(zone.id)!, index)),
     cantSplit: false,
   })
   return new docx.Table({

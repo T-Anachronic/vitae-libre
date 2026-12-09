@@ -232,9 +232,11 @@ export function ZoneSeparator({ axis, cv, minimum = 0, dispatch }: {
   // Les bandes du haut se règlent par leur bord bas, celles du bas par leur bord haut
   const fromTop = band === 'header' || band === 'top'
   const separatorTop = box ? (fromTop ? box.bottom : box.top) : 0
-  const columnsTop = template.sideFullHeight ? 0
+  // Avec une seule colonne et un bas coupé en deux, la ligne verticale ne règle que le bas
+  const bottomBox = template.columns === 'one' && template.bottomSplit ? bandBoxes(template, cv.layout).bottom : undefined
+  const columnsTop = bottomBox ? bottomBox.top : template.sideFullHeight ? 0
     : (template.banner ? cv.layout.headerHeight : 0) + (template.top ? cv.layout.topHeight : 0)
-  const columnsBottom = template.sideFullHeight ? 0
+  const columnsBottom = bottomBox ? 100 - bottomBox.bottom : template.sideFullHeight ? 0
     : (template.bottom ? cv.layout.bottomHeight : 0) + (template.footer ? cv.layout.footerHeight : 0)
 
   function changeValue(next: number) {
@@ -286,9 +288,9 @@ export function ZoneSeparator({ axis, cv, minimum = 0, dispatch }: {
 
   return (
     <div role="separator" tabIndex={0} aria-orientation={vertical ? 'vertical' : 'horizontal'}
-      aria-label={vertical ? 'Largeur de la colonne' : band ? `Hauteur : ${zoneLabels[cv.language][band]}` : 'Hauteur'}
-      aria-valuenow={value} aria-valuemin={vertical ? COLUMN_MIN : Math.max(BAND_MIN, minimum)} aria-valuemax={vertical ? COLUMN_MAX : BAND_MAX}
-      aria-valuetext={`${value} %`}
+      aria-label={vertical ? (bottomBox ? 'Largeur du bas à gauche' : 'Largeur de la colonne') : band ? `Hauteur : ${zoneLabels[cv.language][band]}` : 'Hauteur'}
+      aria-valuenow={Math.round(value)} aria-valuemin={vertical ? COLUMN_MIN : Math.max(BAND_MIN, minimum)} aria-valuemax={vertical ? COLUMN_MAX : BAND_MAX}
+      aria-valuetext={`${Math.round(value)} %`}
       className={`zone-separator ${vertical ? 'vertical' : 'horizontal'}${dragging ? ' dragging' : ''}`}
       style={vertical
         ? { left: `${value}%`, top: `${columnsTop}%`, bottom: `${columnsBottom}%` }
@@ -300,7 +302,7 @@ export function ZoneSeparator({ axis, cv, minimum = 0, dispatch }: {
         changeValue(defaultLayout(cv.templateId)[axis])
       }}>
       <span className="separator-mark" />
-      {dragging && <span className="separator-value">{value} %</span>}
+      {dragging && <span className="separator-value">{Math.round(value)} %</span>}
     </div>
   )
 }

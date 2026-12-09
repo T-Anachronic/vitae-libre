@@ -6,13 +6,15 @@ import type { Basics, Block, BlockType, Cv, CvLanguage, CvLayout, CvStatus, Educ
 export type BlockItem = ExperienceItem | EducationItem | SimpleItem | ReferenceItem
 
 export function defaultLayout(templateId: TemplateId): CvLayout {
-  const columns = templates[templateId].columns
+  const { columns, split } = templates[templateId]
   return {
-    columnSplit: columns === 'side-right' ? 66 : columns === 'two' || columns === 'one' ? 50 : 34,
-    headerHeight: 18,
-    topHeight: 14,
-    bottomHeight: 22,
-    footerHeight: 12,
+    columnSplit: split ?? (columns === 'side-right' ? 66 : columns === 'two' || columns === 'one' ? 50 : 34),
+    // Bandes basses par défaut : chacune grandit jusqu'à son contenu (voir fitLayout), sans espace vide en trop.
+    // Une bande vide garde de quoi y glisser un bloc.
+    headerHeight: 8,
+    topHeight: 6,
+    bottomHeight: 10,
+    footerHeight: 6,
   }
 }
 
@@ -379,9 +381,12 @@ export function setTemplate(cv: Cv, templateId: TemplateId): Cv {
   const template = templates[templateId]
   result.templateId = templateId
   result.layout = defaultLayout(templateId)
+  // En passant à un modèle avec bas en 2 colonnes (n° 28 à 31), chaque bloc va à sa place prévue :
+  // résumé en haut, expériences au centre, compétences en bas à gauche, le reste en bas à droite
+  const arrangeAll = template.bottomSplit && !templates[cv.templateId].bottomSplit
   for (const block of result.blocks) {
     // L'identité suit toujours la place prévue par le modèle (le nom va dans le bandeau s'il existe)
-    if (block.type === 'identity' || !templateZones(template).some((zone) => zone.id === block.zone)) {
+    if (arrangeAll || block.type === 'identity' || !templateZones(template).some((zone) => zone.id === block.zone)) {
       block.zone = defaultZoneFor(template, block.type)
     }
   }

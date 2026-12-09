@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { isValidBirthAge, isValidIsoDate } from '../model/dates'
 import type { Basics, CvLanguage, VisibleField } from '../model/types'
 import { DatePicker } from './DatePicker'
+import { PhotoField } from './PhotoField'
 
 type BasicsKey = Exclude<keyof Basics, 'photo'>
 
@@ -38,6 +39,10 @@ export function BasicsForm({ basics, language, onChange }: {
         </div>
       </div>}
       <p>Coche « Visible » pour afficher le champ sur le CV.</p>
+      <div className="form-photo"><span className="form-photo-title">Photo</span>
+        <PhotoField photo={basics.photo} onChange={(photo) => onChange({ photo })} compact />
+        <p className="photo-note">Elle reste dans ton navigateur, recadrée en carré. Elle s'affiche à côté de ton nom (pas sur le n° 30).</p>
+      </div>
       {fields.map(({ key, label }) => key === 'birthDate' ? (
         <div className="birth-field" key={key}>
           <div className="birth-heading"><span>{label}</span>

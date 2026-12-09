@@ -3,11 +3,11 @@ import type { BlockType, CvLanguage, ZoneId } from './types'
 export const zoneLabels: Record<CvLanguage, Record<ZoneId, string>> = {
   fr: {
     header: 'Bandeau', top: 'Haut', side: 'Colonne étroite', main: 'Zone principale',
-    col1: 'Colonne 1', col2: 'Colonne 2', bottom: 'Bas', footer: 'Pied de page',
+    col1: 'Colonne 1', col2: 'Colonne 2', bottom: 'Bas', bottom2: 'Bas à droite', footer: 'Pied de page',
   },
   en: {
     header: 'Banner', top: 'Top', side: 'Narrow column', main: 'Main area',
-    col1: 'Column 1', col2: 'Column 2', bottom: 'Bottom', footer: 'Footer',
+    col1: 'Column 1', col2: 'Column 2', bottom: 'Bottom', bottom2: 'Bottom right', footer: 'Footer',
   },
 }
 

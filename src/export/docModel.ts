@@ -9,6 +9,7 @@ export type DocIdentityBlock = {
   kind: 'identity'
   name?: string
   label?: string
+  photo?: string
   fields: DocIdentityField[]
 }
 export type DocItem = {
@@ -87,6 +88,7 @@ export function cvToDocModel(cv: Cv): DocModel {
           kind: 'identity',
           name: name.visible ? name.value.trim() || undefined : undefined,
           label: label.visible ? label.value.trim() || undefined : undefined,
+          photo: templates[cv.templateId].photo !== 'none' && cv.basics.photo.visible ? cv.basics.photo.dataUrl ?? undefined : undefined,
           fields,
         }
       }

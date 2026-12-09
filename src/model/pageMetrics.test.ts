@@ -56,15 +56,29 @@ describe('Position des bandes', () => {
 describe('bandes jamais plus petites que leur contenu', () => {
   it('agrandit une bande trop petite pour son contenu', () => {
     const minimums = bandMinimums('m22', { header: 200 })
-    expect(minimums.header).toBe(Math.ceil((200 + 2 + 24) / 1123 * 100))
+    expect(minimums.header).toBe(Math.ceil((200 + 2 + 24) / 1123 * 1000) / 10)
     expect(minimums.top).toBe(0)
     const layout = fitLayout('m22', { columnSplit: 34, headerHeight: 3, topHeight: 3, bottomHeight: 22, footerHeight: 12 }, minimums)
     expect(layout.headerHeight).toBe(minimums.header)
     expect(layout.topHeight).toBe(3)
   })
 
-  it('garde toujours au moins 10 % pour les colonnes', () => {
+  it('ne dépasse jamais la page, même quand les bandes sont très remplies', () => {
     const layout = fitLayout('m22', { columnSplit: 34, headerHeight: 60, topHeight: 50, bottomHeight: 22, footerHeight: 12 }, { header: 60, top: 50 })
-    expect(layout.headerHeight + layout.topHeight).toBeLessThanOrEqual(90)
+    expect(layout.headerHeight + layout.topHeight).toBeLessThanOrEqual(100)
+  })
+})
+
+describe('bas en 2 colonnes', () => {
+  it('place le bas et le bas à droite côte à côte, réglés par la ligne des colonnes', () => {
+    const layout = defaultLayout('m30')
+    expect(layout.columnSplit).toBe(34)
+    const grid = pageGrid(templates.m30, layout, 0)
+    expect(grid.gridTemplateColumns).toBe('34% 66%')
+    expect(grid.gridTemplateAreas).toBe('"header header" "top top" "main main" "bottom bottom2"')
+    expect(zoneWidthPercents('m30', layout)).toMatchObject({ main: 100, bottom: 34, bottom2: 66 })
+    const capacity = pageCapacity('m30', layout)
+    expect(capacity.first.bottom2).toBe(capacity.first.bottom)
+    expect(bandMinimums('m30', { bottom: 50, bottom2: 200 }).bottom).toBe(bandMinimums('m30', { bottom: 200 }).bottom)
   })
 })
