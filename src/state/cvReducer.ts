@@ -1,6 +1,6 @@
-import { addBlock, addItem, duplicateBlock, duplicateItem, moveBlock, moveBlockToZone, moveItem, removeBlock, removeItem, renameCv, setLanguage, setLayout, updateBasics, updateBlock, updateItem } from '../model/cv'
+import { addBlock, addItem, duplicateBlock, duplicateItem, moveBlock, moveBlockToZone, moveItem, removeBlock, removeItem, renameCv, setLanguage, setStatus, setLayout, updateBasics, updateBlock, updateItem } from '../model/cv'
 import type { BlockItem } from '../model/cv'
-import type { Basics, Block, BlockType, Cv, CvLanguage, CvLayout, ZoneId } from '../model/types'
+import type { Basics, Block, BlockType, Cv, CvLanguage, CvLayout, CvStatus, ZoneId } from '../model/types'
 
 export type CvState = {
   cv: Cv
@@ -30,6 +30,7 @@ export type CvAction =
   | { type: 'setLayout'; layout: Partial<CvLayout> }
   | { type: 'setLanguage'; language: CvLanguage }
   | { type: 'rename'; name: string }
+  | { type: 'setStatus'; status: CvStatus }
 
 export function cvReducer(state: CvState, action: CvAction): CvState {
   switch (action.type) {
@@ -97,6 +98,8 @@ export function cvReducer(state: CvState, action: CvAction): CvState {
       return { ...state, cv: setLayout(state.cv, action.layout) }
     case 'setLanguage':
       return { ...state, cv: setLanguage(state.cv, action.language) }
+    case 'setStatus':
+      return { ...state, cv: setStatus(state.cv, action.status) }
     case 'rename':
       return { ...state, cv: renameCv(state.cv, action.name) }
   }

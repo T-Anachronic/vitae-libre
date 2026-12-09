@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useDraggable, useDroppable } from '@dnd-kit/core'
@@ -6,6 +6,9 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities'
 import { defaultLayout } from '../model/cv'
 import { blockLabels } from '../model/labels'
+import { pieceKey } from '../model/pagination'
+import type { Piece } from '../model/pagination'
+import { SheetScaleContext } from './sheetScale'
 import type { Block, BlockType, Cv, ZoneId } from '../model/types'
 import type { CvAction } from '../state/cvReducer'
 import { zoneLabel } from './pageUtils'
@@ -52,11 +55,12 @@ export function LibraryItem({ type, dispatch, disabled = false }: { type: BlockT
   )
 }
 
-function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dispatch }: {
-  block: Block; index: number; count: number; editing: boolean;
-  buttonRef: RefObject<HTMLButtonElement | null>; pageRef: RefObject<HTMLDivElement | null>; dispatch: Dispatch<CvAction>
+function FloatingActions({ block, index, count, below, editing, buttonRef, dispatch }: {
+  block: Block; index: number; count: number; below: boolean; editing: boolean;
+  buttonRef: RefObject<HTMLButtonElement | null>; dispatch: Dispatch<CvAction>
 }) {
-  const [position, setPosition] = useState<{ left: number; top: number; page: HTMLDivElement } | null>(null)
+  const scale = useContext(SheetScaleContext)
+  const [position, setPosition] = useState<{ left: number; top: number; page: HTMLElement } | null>(null)
   const [styleOpen, setStyleOpen] = useState(false)
 
   useLayoutEffect(() => {
@@ -70,12 +74,13 @@ function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dis
       clearPadding()
       const selectedButton = buttonRef.current
       const rect = selectedButton?.getBoundingClientRect()
-      const pageNode = pageRef.current
+      const pageNode = selectedButton?.closest<HTMLElement>('.page')
       const page = pageNode?.getBoundingClientRect()
       if (!rect || !page || !pageNode || !selectedButton) return
+      // Les mesures du navigateur sont à l'écran (échelle appliquée) : on convertit en px réels de la feuille.
       const width = block.type === 'identity' ? 216 : 252
       const left = Math.max(0, Math.min(rect.left - page.left, page.width - width))
-      const top = index === 0 ? rect.bottom - page.top + 4 : rect.top - page.top - 40
+      const top = below ? rect.bottom - page.top + 4 : rect.top - page.top - 40
       const bar = { left: page.left + left, right: page.left + left + width, top: page.top + top, bottom: page.top + top + 36 }
       const selectedZone = selectedButton.closest('.page-zone')
       // Réserver aussi de l'espace dans une zone voisine si le menu y déborde.
@@ -84,24 +89,25 @@ function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dis
         for (const slot of zone.querySelectorAll<HTMLElement>('.sortable-slot')) {
           const other = slot.querySelector('.page-block')?.getBoundingClientRect()
           if (other && other.left < bar.right && other.right > bar.left && other.top < bar.bottom && other.bottom > bar.top) {
-            slot.style.paddingTop = `${Math.ceil(bar.bottom - other.top + 4)}px`
+            slot.style.paddingTop = `${Math.ceil((bar.bottom - other.top + 4) / scale)}px`
             paddedSlots.add(slot)
             break
           }
         }
       }
-      setPosition({ left, top, page: pageNode })
+      setPosition({ left: left / scale, top: top / scale, page: pageNode })
     }
     updatePosition()
     window.addEventListener('resize', updatePosition)
     window.addEventListener('scroll', updatePosition, true)
     window.addEventListener('transitionend', updatePosition, true)
     const observer = new ResizeObserver(updatePosition)
+    const pageNode = buttonRef.current?.closest<HTMLElement>('.page')
     if (buttonRef.current) observer.observe(buttonRef.current)
-    if (pageRef.current) observer.observe(pageRef.current)
-    pageRef.current?.querySelectorAll('.page-zone').forEach((zone) => observer.observe(zone))
+    if (pageNode) observer.observe(pageNode)
+    pageNode?.querySelectorAll('.page-zone').forEach((zone) => observer.observe(zone))
     const mutations = new MutationObserver(updatePosition)
-    pageRef.current?.querySelectorAll('.page-block-wrap').forEach((item) => {
+    pageNode?.querySelectorAll('.page-block-wrap').forEach((item) => {
       mutations.observe(item, { attributes: true, attributeFilter: ['class', 'style'] })
     })
     return () => {
@@ -112,11 +118,11 @@ function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dis
       mutations.disconnect()
       clearPadding()
     }
-  }, [buttonRef, pageRef, index, editing, block.type])
+  }, [buttonRef, index, below, editing, block.type, scale])
 
   if (!position) return null
   return createPortal(
-    <div className="block-actions" lang="fr" role="group" aria-label={`Actions pour ${block.title}`} style={{ left: position.left, top: position.top }}>
+    <div className="block-actions" lang="fr" role="group" aria-label={`Actions pour ${block.title}`} style={{ left: position.left, top: position.top, transform: `scale(${1 / scale})`, transformOrigin: 'top left' }}>
       <button type="button" className="icon-button" aria-label="Modifier" title="Modifier" onClick={() => dispatch({ type: 'openEditor', blockId: block.id })}><Icon name="edit" /></button>
       <button type="button" className="icon-button" aria-label="Embellir" title="Embellir" aria-expanded={styleOpen} onClick={() => setStyleOpen(!styleOpen)}><Icon name="brush" /></button>
       <button type="button" className="icon-button" aria-label="Monter" title="Monter" disabled={index === 0} onClick={() => dispatch({ type: 'move', blockId: block.id, direction: 'up' })}><Icon name="up" /></button>
@@ -132,55 +138,70 @@ function FloatingActions({ block, index, count, editing, buttonRef, pageRef, dis
   )
 }
 
-function SortableBlock({ block, cv, index, count, selected, dragging, editing, selectedButtonRef, pageRef, dispatch }: {
-  block: Block; cv: Cv; index: number; count: number; selected: boolean; dragging: boolean;
-  editing: boolean; selectedButtonRef: RefObject<HTMLButtonElement | null>; pageRef: RefObject<HTMLDivElement | null>; dispatch: Dispatch<CvAction>
+function SortableBlock({ block, cv, piece, index, count, below, selected, dragging, draggedBlockId, editing, selectedButtonRef, dispatch }: {
+  block: Block; cv: Cv; piece: Piece; index: number; count: number; below: boolean; selected: boolean; dragging: boolean;
+  draggedBlockId: string | null; editing: boolean; selectedButtonRef: RefObject<HTMLButtonElement | null>; dispatch: Dispatch<CvAction>
 }) {
+  const scale = useContext(SheetScaleContext)
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const firstPiece = piece.from === 0
+  const pieceId = pieceKey(piece)
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
-    id: block.id,
+    id: pieceId,
     data: { kind: 'block', blockId: block.id, zone: block.zone, title: block.title } satisfies DragSource,
   })
+  // Le déplacement calculé par dnd-kit est en px écran : on le ramène aux px réels de la feuille.
+  const scaledTransform = transform ? { ...transform, x: transform.x / scale, y: transform.y / scale } : null
+  const showMenu = selected && !dragging && firstPiece
   return (
-    <div className={`page-block-wrap${selected && !dragging ? index === 0 ? ' menu-below' : ' menu-above' : ''}`} ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition: dragging ? transition : undefined, opacity: isDragging ? 0.3 : 1 }}>
-      {selected && !dragging && <FloatingActions block={block} index={index} count={count} editing={editing} buttonRef={buttonRef} pageRef={pageRef} dispatch={dispatch} />}
+    <div className={`page-block-wrap${showMenu ? below ? ' menu-below' : ' menu-above' : ''}`} ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(scaledTransform), transition: dragging ? transition : undefined, opacity: isDragging || draggedBlockId === block.id ? 0.3 : 1 }}>
+      {showMenu && <FloatingActions block={block} index={index} count={count} below={below} editing={editing} buttonRef={buttonRef} dispatch={dispatch} />}
       <div className={`page-block-shell${!block.visible ? ' muted' : ''}`}>
-        <button type="button" ref={(node) => { buttonRef.current = node; if (selected) selectedButtonRef.current = node; setActivatorNodeRef(node) }}
+        <button type="button" ref={(node) => { buttonRef.current = node; if (selected && firstPiece) selectedButtonRef.current = node; setActivatorNodeRef(node) }}
           {...attributes} {...listeners} data-block-id={block.id} data-zone={block.zone}
           className={`page-block${selected ? ' selected' : ''}`}
-          aria-label={`Bloc ${block.title}`} aria-describedby={`content-${block.id}`} aria-pressed={selected}
+          aria-label={`Bloc ${block.title}${firstPiece ? '' : ' (suite)'}`} aria-describedby={`content-${pieceId}`} aria-pressed={selected}
           onClick={() => dispatch({ type: 'select', blockId: block.id })}
           onDoubleClick={() => dispatch({ type: 'openEditor', blockId: block.id })} />
-        <div className="page-block-content" id={`content-${block.id}`}><BlockContent block={block} cv={cv} /></div>
+        <div className={`page-block-content${firstPiece ? '' : ' continued'}`} id={`content-${pieceId}`}>
+          <BlockContent block={block} cv={cv} part={{ from: piece.from, to: piece.to, title: piece.title }} />
+        </div>
       </div>
     </div>
   )
 }
 
-export function PageZone({ zone, cv, selectedBlockId, selectedButtonRef, pageRef, editing, active, target, dispatch }: {
-  zone: ZoneId; cv: Cv; selectedBlockId: string | null; selectedButtonRef: RefObject<HTMLButtonElement | null>;
-  pageRef: RefObject<HTMLDivElement | null>; editing: boolean; active: DragSource | null; target: DropTarget | null; dispatch: Dispatch<CvAction>
+export function PageZone({ zone, pageIndex, pieces, isLast, cv, selectedBlockId, selectedButtonRef, editing, active, target, dispatch }: {
+  zone: ZoneId; pageIndex: number; pieces: Piece[]; isLast: boolean; cv: Cv; selectedBlockId: string | null;
+  selectedButtonRef: RefObject<HTMLButtonElement | null>; editing: boolean; active: DragSource | null; target: DropTarget | null;
+  dispatch: Dispatch<CvAction>
 }) {
   const blocks = cv.blocks.filter((block) => block.zone === zone)
-  const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}`, data: { kind: 'zone', zone } })
+  const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}:${pageIndex}`, data: { kind: 'zone', zone } })
   const activeId = active?.kind === 'block' ? active.blockId : null
   const remainingCount = blocks.filter((block) => block.id !== activeId).length
   return (
     <section ref={setNodeRef} className={`page-zone zone-${zone}${isOver ? ' zone-over' : ''}`} aria-label={zoneLabel(cv, zone)}>
       <div className="zone-content">
-        {blocks.length === 0 && <p className="empty-zone" lang="fr">Glisse un bloc ici</p>}
-        <SortableContext items={blocks.map((block) => block.id)} strategy={verticalListSortingStrategy}>
-          {blocks.map((block, index) => {
+        {blocks.length === 0 && pageIndex === 0 && <p className="empty-zone" lang="fr">Glisse un bloc ici</p>}
+        <SortableContext items={pieces.map(pieceKey)} strategy={verticalListSortingStrategy}>
+          {pieces.map((piece, pieceIndex) => {
+            const block = blocks.find((item) => item.id === piece.blockId)
+            if (!block) return null
+            const index = blocks.indexOf(block)
             const slot = blocks.slice(0, index).filter((item) => item.id !== activeId).length
-            const showIndicator = block.id !== activeId && target?.zone === zone && target.index === slot
+            const showIndicator = piece.from === 0 && block.id !== activeId && target?.zone === zone && target.index === slot
             return (
-              <div className="sortable-slot" key={block.id}>
+              <div className="sortable-slot" key={pieceKey(piece)}>
                 {showIndicator && <span className="drop-indicator" />}
-                <SortableBlock block={block} cv={cv} index={index} count={blocks.length} selected={selectedBlockId === block.id} dragging={active !== null} editing={editing} selectedButtonRef={selectedButtonRef} pageRef={pageRef} dispatch={dispatch} />
+                <SortableBlock block={block} cv={cv} piece={piece} index={index} count={blocks.length} below={pieceIndex === 0}
+                  selected={selectedBlockId === block.id} dragging={active !== null} draggedBlockId={activeId} editing={editing}
+                  selectedButtonRef={selectedButtonRef} dispatch={dispatch} />
               </div>
             )
           })}
-          {target?.zone === zone && target.index === remainingCount && <span className="drop-indicator end" />}
+          {isLast && target?.zone === zone && target.index === remainingCount && <span className="drop-indicator end" />}
         </SortableContext>
       </div>
       <span className="zone-label" lang="fr">{zoneLabel(cv, zone)}</span>
@@ -188,8 +209,8 @@ export function PageZone({ zone, cv, selectedBlockId, selectedButtonRef, pageRef
   )
 }
 
-export function ZoneSeparator({ axis, cv, pageRef, dispatch }: {
-  axis: 'columnSplit' | 'headerHeight'; cv: Cv; pageRef: RefObject<HTMLDivElement | null>; dispatch: Dispatch<CvAction>
+export function ZoneSeparator({ axis, cv, pageIndex = 0, dispatch }: {
+  axis: 'columnSplit' | 'headerHeight'; cv: Cv; pageIndex?: number; dispatch: Dispatch<CvAction>
 }) {
   const [dragging, setDragging] = useState(false)
   const pointerId = useRef<number | null>(null)
@@ -211,7 +232,8 @@ export function ZoneSeparator({ axis, cv, pageRef, dispatch }: {
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     if (pointerId.current !== event.pointerId) return
     event.stopPropagation()
-    const rect = pageRef.current?.getBoundingClientRect()
+    // Rapport entre deux mesures à l'écran : il ne dépend pas de l'échelle de la feuille.
+    const rect = event.currentTarget.closest('.page')?.getBoundingClientRect()
     if (!rect || rect.width === 0 || rect.height === 0) return
     const percent = vertical ? (event.clientX - rect.left) / rect.width : (event.clientY - rect.top) / rect.height
     changeValue(Math.round(percent * 100))
@@ -244,7 +266,7 @@ export function ZoneSeparator({ axis, cv, pageRef, dispatch }: {
       aria-valuetext={`${value} %`}
       className={`zone-separator ${vertical ? 'vertical' : 'horizontal'}${dragging ? ' dragging' : ''}`}
       style={vertical
-        ? { left: `${value}%`, top: cv.templateId === 'bandeau-deux-colonnes' ? `${cv.layout.headerHeight}%` : 0 }
+        ? { left: `${value}%`, top: cv.templateId === 'bandeau-deux-colonnes' && pageIndex === 0 ? `${cv.layout.headerHeight}%` : 0 }
         : { top: `${value}%` }}
       onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd} onLostPointerCapture={() => { pointerId.current = null; setDragging(false) }}

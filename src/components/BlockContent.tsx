@@ -43,7 +43,9 @@ function ItemContent({ item, language }: { item: Item; language: CvLanguage }) {
   )
 }
 
-export function BlockContent({ block, cv }: { block: Block; cv: Cv }) {
+export type BlockPart = { from: number; to: number; title: boolean }
+
+export function BlockContent({ block, cv, part }: { block: Block; cv: Cv; part?: BlockPart }) {
   let content
   let empty = false
   if (block.type === 'identity') {
@@ -60,12 +62,14 @@ export function BlockContent({ block, cv }: { block: Block; cv: Cv }) {
     empty = isRichTextEmpty(block.text)
     content = !empty && <RichTextView value={block.text} />
   } else {
-    const items = block.items.filter(hasItemContent)
-    empty = items.length === 0
+    const all = block.items.filter(hasItemContent)
+    empty = all.length === 0
+    // Un morceau de bloc n'affiche que sa plage d'éléments
+    const items = part && part.to > part.from ? all.slice(part.from, part.to) : all
     content = items.map((item) => <ItemContent key={item.id} item={item} language={cv.language} />)
   }
   return <>
-    {block.type !== 'identity' && <strong className="cv-block-title">{block.title}</strong>}
+    {block.type !== 'identity' && (part?.title ?? true) && <strong className="cv-block-title">{block.title}</strong>}
     {empty ? <span className="block-empty" lang="fr">Vide : clique sur ✎ pour remplir</span> : content}
     {!block.visible && <span className="block-hidden" lang="fr">masqué</span>}
   </>

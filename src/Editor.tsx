@@ -5,11 +5,11 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { moveItem, setLanguage } from './model/cv'
 import { isValidBirthAge } from './model/dates'
 import { blockLabels } from './model/labels'
-import { templates } from './model/templates'
-import type { Basics, Block, BlockType, Cv, CvLanguage, ZoneId } from './model/types'
+import type { Basics, Block, BlockType, Cv, CvLanguage, CvStatus, ZoneId } from './model/types'
 import { cvReducer } from './state/cvReducer'
 import type { CvAction } from './state/cvReducer'
-import { Icon, LibraryItem, PageZone, ZoneSeparator } from './components/Page'
+import { Icon, LibraryItem } from './components/Page'
+import { CvSheet } from './components/CvSheet'
 import { collisionDetection, dropTarget, zoneLabel } from './components/pageUtils'
 import type { IconName } from './components/Page'
 import type { DragSource, DropTarget } from './components/pageUtils'
@@ -33,7 +33,7 @@ const panels: { id: Panel; label: string; icon: IconName }[] = [
   { id: 'information', label: 'Mes infos', icon: 'information' },
 ]
 
-function ExportMenu({ exportJson }: { exportJson: () => Promise<void> }) {
+function ExportMenu({ exportJson, exportPdf }: { exportJson: () => Promise<void>; exportPdf: () => Promise<void> }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const wrapper = useRef<HTMLDivElement>(null)
@@ -60,7 +60,14 @@ function ExportMenu({ exportJson }: { exportJson: () => Promise<void> }) {
           setOpen(false)
         })
       }}>Copie de secours (.json)</button>
-      <button type="button" role="menuitem" aria-disabled="true" disabled>PDF <small>bientôt</small></button>
+      <button type="button" role="menuitem" onClick={() => {
+        close()
+        exportPdf().catch((reason: unknown) => {
+          console.error('Export PDF impossible :', reason)
+          setError("Impossible d'exporter. Réessaie.")
+        })
+      }}>PDF</button>
+      <p role="none" className="export-hint">Dans la fenêtre d'impression, choisis « Enregistrer au format PDF ». Meilleur résultat avec Chrome ou Edge.</p>
       <button type="button" role="menuitem" aria-disabled="true" disabled>Word (.docx) <small>bientôt</small></button>
     </div>}
     {error && <span role="alert" className="list-error">{error}</span>}
@@ -84,6 +91,8 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
   const [draft, setDraft] = useState<Cv | null>(null)
   const [savedNotice, setSavedNotice] = useState<Cv | null>(null)
   const [languageNotice, setLanguageNotice] = useState('')
+  const [exportNotice, setExportNotice] = useState<{ previous: CvStatus } | null>(null)
+  const exportTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const languageTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const currentCvRef = useRef(cv)
@@ -91,12 +100,11 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
   useEffect(() => () => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current)
     if (languageTimer.current) clearTimeout(languageTimer.current)
+    if (exportTimer.current) clearTimeout(exportTimer.current)
   }, [])
-  const pageRef = useRef<HTMLDivElement>(null)
   const selectedButtonRef = useRef<HTMLButtonElement>(null)
   const closeEditorRef = useRef<HTMLButtonElement>(null)
   const previousEditingRef = useRef<string | null>(null)
-  const template = templates[cv.templateId]
   const editingBlock = cv.blocks.find((block) => block.id === editingBlockId)
   const draftBlock = draft?.blocks.find((block) => block.id === editingBlockId)
   const basicsDirty = Boolean(draft && JSON.stringify(draft.basics) !== JSON.stringify(cv.basics))
@@ -175,6 +183,36 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
       setSavedNotice(snapshot)
       noticeTimer.current = setTimeout(() => setSavedNotice(null), 2000)
     }
+  }
+
+  async function exportPdf() {
+    if (dirty && !window.confirm('Fermer sans enregistrer ?')) return
+    await flush()
+    // On prépare la feuille : rien de sélectionné, aucun panneau ouvert
+    dispatchCv({ type: 'closeEditor' })
+    dispatchCv({ type: 'select', blockId: null })
+    setDraft(null)
+    setPanel('blocks')
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    const previousTitle = document.title
+    const previousStatus = currentCvRef.current.status
+    document.title = currentCvRef.current.name
+    window.addEventListener('afterprint', () => {
+      document.title = previousTitle
+      if (previousStatus === 'exporte' || previousStatus === 'archive') return
+      dispatchCv({ type: 'setStatus', status: 'exporte' })
+      setExportNotice({ previous: previousStatus })
+      if (exportTimer.current) clearTimeout(exportTimer.current)
+      exportTimer.current = setTimeout(() => setExportNotice(null), 8000)
+    }, { once: true })
+    window.print()
+  }
+
+  function undoExport() {
+    if (!exportNotice) return
+    dispatchCv({ type: 'setStatus', status: exportNotice.previous })
+    if (exportTimer.current) clearTimeout(exportTimer.current)
+    setExportNotice(null)
   }
 
   function switchPanel(next: Panel) {
@@ -316,9 +354,11 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
               const current = currentCvRef.current
               downloadText(backupFileName([current]), serializeBackup([current]))
               await setMeta('lastBackupAt', new Date().toISOString())
-            }} />
+            }} exportPdf={exportPdf} />
           </div>
         </header>
+        {exportNotice && <div className="export-notice" role="status">CV marqué comme exporté
+          <button type="button" onClick={undoExport}>Annuler</button></div>}
         {languageNotice && <div className="language-notice" role="status">{languageNotice}</div>}
         <div className="workspace">
           <nav className="toolbar" aria-label="Outils de l’éditeur">
@@ -367,22 +407,8 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
             )}
           </section>
           <main className="preview-area">
-            <div className="preview-container">
-              <p className="preview-heading">Aperçu A4 · modèle {template.name}</p>
-              <div className={`page page-${cv.templateId}`} ref={pageRef} lang={cv.language}
-                style={{
-                  gridTemplateColumns: cv.templateId === 'une-colonne' ? '100%' : `${cv.layout.columnSplit}% ${100 - cv.layout.columnSplit}%`,
-                  gridTemplateRows: cv.templateId === 'une-colonne' || cv.templateId === 'bandeau-deux-colonnes'
-                    ? `${cv.layout.headerHeight}% ${100 - cv.layout.headerHeight}%` : 'minmax(0, 1fr)',
-                }}
-                onClick={(event) => {
-                  if (event.target instanceof Element && !event.target.closest('button, a, [role="separator"]')) dispatch({ type: 'select', blockId: null })
-                }}>
-                {template.zones.map((zone) => <PageZone key={zone.id} zone={zone.id} cv={cv} selectedBlockId={selectedBlockId} selectedButtonRef={selectedButtonRef} pageRef={pageRef} editing={!!editingBlock} active={active} target={target} dispatch={dispatch} />)}
-                {cv.templateId !== 'une-colonne' && <ZoneSeparator axis="columnSplit" cv={cv} pageRef={pageRef} dispatch={dispatch} />}
-                {(cv.templateId === 'une-colonne' || cv.templateId === 'bandeau-deux-colonnes') && <ZoneSeparator axis="headerHeight" cv={cv} pageRef={pageRef} dispatch={dispatch} />}
-              </div>
-            </div>
+            <CvSheet cv={cv} selectedBlockId={selectedBlockId} selectedButtonRef={selectedButtonRef} editing={!!editingBlock}
+              active={active} target={target} dispatch={dispatch} />
           </main>
           {editingBlock && draftBlock && draft && <EditorPanel key={editingBlock.id} block={draftBlock} basics={draft.basics} language={cv.language}
             zone={zoneLabel(cv, editingBlock.zone)} dirty={Boolean(dirty)} closeRef={closeEditorRef}

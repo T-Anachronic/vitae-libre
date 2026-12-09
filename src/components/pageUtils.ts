@@ -35,9 +35,17 @@ export function dropTarget(event: DragMoveEvent | DragEndEvent, cv: Cv): DropTar
   }
   const candidates = cv.blocks.filter((block) => block.zone === zone && (source?.kind !== 'block' || block.id !== source.blockId))
   const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.page-block[data-block-id]'))
+  // Page sous le pointeur (à défaut, la dernière dont le haut est au-dessus)
+  const pages = Array.from(document.querySelectorAll<HTMLElement>('.page'))
+  const pagePosition = pages.findIndex((page) => { const rect = page.getBoundingClientRect(); return y >= rect.top && y <= rect.bottom })
+  const pageIndex = pagePosition !== -1 ? pagePosition : Math.max(0, pages.filter((page) => page.getBoundingClientRect().top <= y).length - 1)
   const index = candidates.findIndex((block) => {
-    const rect = buttons.find((button) => button.dataset.blockId === block.id)?.getBoundingClientRect()
-    return rect !== undefined && y < rect.top + rect.height / 2
+    const own = buttons.filter((button) => button.dataset.blockId === block.id)
+    const onPage = own.find((button) => button.closest('.page') === pages[pageIndex])
+    if (onPage) { const rect = onPage.getBoundingClientRect(); return y < rect.top + rect.height / 2 }
+    // Bloc absent de cette page : devant si ses morceaux sont sur une page suivante
+    const firstPage = own.length ? pages.indexOf(own[0].closest<HTMLElement>('.page')!) : -1
+    return firstPage > pageIndex
   })
   return { zone, index: index === -1 ? candidates.length : index }
 }

@@ -101,7 +101,7 @@ function CvRow({ cv, change }: { cv: Cv; change: (operation: () => Promise<void>
       <label><span className="visually-hidden">Changer l'état de {cv.name}</span>
         <select value={cv.status} onChange={(event) => change(() => saveCv(setStatus(cv, event.target.value as CvStatus)))}>
           <option value="en-cours">En cours</option><option value="termine">Terminé</option>
-          {cv.status === 'exporte' && <option value="exporte" disabled>Exporté</option>}
+          <option value="exporte">Exporté</option>
           <option value="archive">Archivé</option>
         </select>
       </label>
