@@ -71,9 +71,9 @@ button:not(:disabled) { cursor: pointer; }
 .preview-heading { margin: 0 0 12px; color: #57606A; font-size: 13px; }
 .sheet-banner { margin: 0 0 12px; }
 .sheet-banner p { margin: 0 0 6px; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
-.sheet-banner .info { display: inline-block; background: #EEF3F8; border: 1px solid #C9D8E8; color: #1E3F60; font-weight: 600; }
+.sheet-banner .info { display: inline-block; background: #FDECEA; border: 1px solid #F1B5AE; color: #A1322B; font-weight: 600; }
 .sheet-banner .info::before { content: "ⓘ "; }
-.sheet-banner .warning { background: #FFF4D6; color: #7A4B00; }
+.sheet-banner .warning { display: inline-block; background: #FDECEA; border: 1px solid #A1322B; color: #A1322B; font-weight: 700; }
 .sheet-scaler { margin: 0 auto; }
 .sheet { display: flex; flex-direction: column; gap: 24px; transform-origin: top left; }
 .sheet-page-wrap { flex: none; }
