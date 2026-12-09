@@ -291,10 +291,10 @@ describe('Modèle de CV', () => {
     const cv = createEmptyCv('CV', 'm1', 'fr')
     vi.setSystemTime(new Date('2026-01-02T00:00:00.000Z'))
     expect(setLayout(cv, { columnSplit: -5, headerHeight: 100 })).toMatchObject({
-      layout: { columnSplit: 10, headerHeight: 85 }, updatedAt: '2026-01-02T00:00:00.000Z',
+      layout: { columnSplit: 25, headerHeight: 60 }, updatedAt: '2026-01-02T00:00:00.000Z',
     })
     expect(setLayout(cv, { columnSplit: 99, headerHeight: 0 }).layout).toEqual({
-      columnSplit: 90, headerHeight: 3, topHeight: 14, bottomHeight: 22, footerHeight: 12,
+      columnSplit: 75, headerHeight: 5, topHeight: 14, bottomHeight: 22, footerHeight: 12,
     })
     expect(setLayout(cv, { columnSplit: 55 }).layout).toEqual({
       columnSplit: 55, headerHeight: 18, topHeight: 14, bottomHeight: 22, footerHeight: 12,
@@ -303,11 +303,11 @@ describe('Modèle de CV', () => {
       columnSplit: 34, headerHeight: 18, topHeight: 14, bottomHeight: 22, footerHeight: 12,
     })
     expect(() => setLayout(cv, { columnSplit: Number.NaN })).toThrow(RangeError)
-    // Les bandes d'un modèle laissent toujours au moins 10 % de la page aux colonnes
+    // Les bandes d'un modèle laissent toujours au moins 30 % de la page aux colonnes
     const banded = createEmptyCv('CV', 'm22', 'fr')
-    expect(setLayout(banded, { topHeight: 85 }).layout).toMatchObject({ headerHeight: 18, topHeight: 72 })
+    expect(setLayout(banded, { topHeight: 85 }).layout).toMatchObject({ headerHeight: 18, topHeight: 52 })
     const stacked = createEmptyCv('CV', 'm12', 'fr')
-    expect(setLayout(stacked, { footerHeight: 85 }).layout).toMatchObject({ bottomHeight: 22, footerHeight: 68 })
+    expect(setLayout(stacked, { footerHeight: 85 }).layout).toMatchObject({ bottomHeight: 22, footerHeight: 48 })
   })
 
   it('réinitialise la mise en page lors du changement de modèle', () => {

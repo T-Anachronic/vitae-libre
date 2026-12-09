@@ -16,12 +16,16 @@ export function defaultLayout(templateId: TemplateId): CvLayout {
   }
 }
 
-// Bornes de la mise en page : on peut pousser chaque ligne très loin, mais les colonnes gardent au moins 10 % de la page
-export const COLUMN_MIN = 10
-export const COLUMN_MAX = 90
-export const BAND_MIN = 3
-export const BAND_MAX = 85
-const COLUMNS_MIN_HEIGHT = 10
+// Minimum ergonomique de la mise en page :
+// - une colonne garde au moins un quart de la largeur (une liste de compétences y reste lisible) ;
+// - une bande garde au moins 5 % de la hauteur (on peut toujours y glisser un bloc) et au plus 60 % ;
+// - les colonnes gardent au moins 30 % de la hauteur de la page 1 pour le contenu principal.
+// Le contenu passe toujours avant : une bande pleine s'agrandit jusqu'à son contenu (voir fitLayout).
+export const COLUMN_MIN = 25
+export const COLUMN_MAX = 75
+export const BAND_MIN = 5
+export const BAND_MAX = 60
+const COLUMNS_MIN_HEIGHT = 30
 const bandKeys = [['banner', 'headerHeight'], ['top', 'topHeight'], ['bottom', 'bottomHeight'], ['footer', 'footerHeight']] as const
 
 export function clampLayout(layout: CvLayout, templateId: TemplateId, changed?: keyof CvLayout): CvLayout {
