@@ -14,11 +14,20 @@ export type Basics = {
   photo: { dataUrl: string | null; visible: boolean }
 }
 
-export type ZoneId = 'header' | 'side' | 'main' | 'col1' | 'col2'
-export type TemplateId = 'lateral-gauche' | 'lateral-droite' | 'une-colonne' | 'bandeau-deux-colonnes'
+export type ZoneId = 'header' | 'top' | 'side' | 'main' | 'col1' | 'col2' | 'bottom' | 'footer'
+export type TemplateId = 'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6' | 'm7' | 'm8' | 'm9' |
+  'm10' | 'm11' | 'm12' | 'm13' | 'm14' | 'm15' | 'm16' | 'm17' | 'm18' | 'm19' |
+  'm20' | 'm21' | 'm22' | 'm23' | 'm24' | 'm25' | 'm26' | 'm27'
 export type CvStatus = 'en-cours' | 'termine' | 'exporte' | 'archive'
 export type CvLanguage = 'fr' | 'en'
-export type CvLayout = { columnSplit: number; headerHeight: number }
+export type LayoutBand = 'headerHeight' | 'topHeight' | 'bottomHeight' | 'footerHeight'
+export type CvLayout = {
+  columnSplit: number
+  headerHeight: number
+  topHeight: number
+  bottomHeight: number
+  footerHeight: number
+}
 export type BlockType =
   | 'identity' | 'summary' | 'experience' | 'volunteer' | 'education'
   | 'certificates' | 'skills' | 'computerSkills' | 'softSkills' | 'languages'

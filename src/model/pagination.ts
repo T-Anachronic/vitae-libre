@@ -1,4 +1,5 @@
 import type { ZoneId } from './types'
+import { isFirstPageOnly } from './templates'
 
 // Hauteurs mesurées d'un bloc : totale (résumé, texte libre, identité, bloc vide)
 // ou détaillée (titre, chaque élément, et le bas du bloc : marges et espacements).
@@ -16,7 +17,7 @@ export function paginate(zones: PaginationZone[], available: PageCapacity, heigh
   return Array.from({ length: count }, (_, index) => {
     const page: PaginatedPage = { zones: {} }
     for (const { zone, pages } of perZone) {
-      if (zone === 'header' && index > 0) continue
+      if (isFirstPageOnly(zone) && index > 0) continue
       page.zones[zone] = pages[index] ?? []
     }
     return page
@@ -25,10 +26,24 @@ export function paginate(zones: PaginationZone[], available: PageCapacity, heigh
 
 function paginateZone(zone: ZoneId, blockIds: string[], available: PageCapacity, heights: Record<string, BlockHeights>): Piece[][] {
   const pages: Piece[][] = [[]]
-  if (zone === 'header') {
+  if (isFirstPageOnly(zone)) {
+    let used = 0
     for (const blockId of blockIds) {
       const h = heights[blockId]
-      pages[0].push({ blockId, from: 0, to: h && 'items' in h ? h.items.length : 0, title: true, tooLong: false })
+      const measuredHeight = h
+        ? 'total' in h ? h.total : h.title + h.items.reduce((sum, height) => sum + height, 0) + (h.tail ?? 0)
+        : 0
+      used += measuredHeight
+      pages[0].push({
+        blockId,
+        from: 0,
+        to: h && 'items' in h ? h.items.length : 0,
+        title: true,
+        tooLong: false,
+      })
+    }
+    if (used > (available.first[zone] ?? 0) + TOLERANCE && pages[0].length > 0) {
+      pages[0][pages[0].length - 1].tooLong = true
     }
     return pages
   }
@@ -65,11 +80,15 @@ function paginateZone(zone: ZoneId, blockIds: string[], available: PageCapacity,
       const head = first ? h.title : 0
       const room = capacity(page) - used + TOLERANCE
       let end = index
-      let cost = head + tail
+      // L'espace sous le dernier élément peut tomber dans la marge du bas : il ne compte pas pour savoir si ça tient
+      let cost = head
       while (end < count && cost + h.items[end] <= room) { cost += h.items[end]; end += 1 }
+      cost += tail
       if (end === index) {
         // Le titre ne reste jamais seul : on passe à la page suivante.
         if (used > 0) { nextPage(); continue }
+        // Colonne très courte en page 1 (bandes agrandies) : si l'élément tient sur la page suivante, il y va
+        if (capacity(page + 1) > capacity(page) && head + h.items[index] + tail <= capacity(page + 1) + TOLERANCE) { nextPage(); continue }
         end = index + 1
         cost = head + h.items[index] + tail
       }

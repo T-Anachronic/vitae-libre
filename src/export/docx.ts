@@ -1,5 +1,6 @@
 import type { RichText, RichTextInline, RichTextList, RichTextMark, RichTextParagraph } from '../model/richText'
 import type { Cv } from '../model/types'
+import { isFirstPageOnly, templateZones, templates } from '../model/templates'
 import { cvToDocModel } from './docModel'
 import type { DocBlock, DocItem, DocModel, DocZone } from './docModel'
 
@@ -170,65 +171,77 @@ function zoneParagraphs(zone: DocZone, language: string, docx: DocxModule): Para
   return paragraphs.length ? paragraphs : [new docx.Paragraph('')]
 }
 
-function sideTable(model: DocModel, cv: Cv, language: string, docx: DocxModule): InstanceType<DocxModule['Table']> {
-  const [first, second] = model.zones
-  const firstWidth = Math.round(CONTENT_WIDTH * cv.layout.columnSplit / 100)
-  const widths = [firstWidth, CONTENT_WIDTH - firstWidth]
-  const zones = cv.templateId === 'lateral-droite'
-    ? [[first, second][1], [first, second][0]] as const
-    : [first, second] as const
-  const cell = (zone: DocZone, index: number) => new docx.TableCell({
-    children: zoneParagraphs(zone, language, docx),
+const noBorders = (docx: DocxModule) => ({
+  top: { style: docx.BorderStyle.NONE },
+  bottom: { style: docx.BorderStyle.NONE },
+  left: { style: docx.BorderStyle.NONE },
+  right: { style: docx.BorderStyle.NONE },
+  insideHorizontal: { style: docx.BorderStyle.NONE },
+  insideVertical: { style: docx.BorderStyle.NONE },
+})
+
+function structureTable(model: DocModel, cv: Cv, language: string, docx: DocxModule): InstanceType<DocxModule['Table']> {
+  const template = templates[cv.templateId]
+  const modelZones = new Map(model.zones.map((zone) => [zone.id, zone]))
+  const columnZones = templateZones(template).filter((zone) => !isFirstPageOnly(zone.id))
+  const count = columnZones.length
+  const widths = template.columns === 'one'
+    ? [CONTENT_WIDTH]
+    : template.columns === 'two'
+      ? [Math.floor(CONTENT_WIDTH / 2), CONTENT_WIDTH - Math.floor(CONTENT_WIDTH / 2)]
+      : [Math.round(CONTENT_WIDTH * cv.layout.columnSplit / 100), CONTENT_WIDTH - Math.round(CONTENT_WIDTH * cv.layout.columnSplit / 100)]
+  const cell = (zone: DocZone, index: number, children = zoneParagraphs(zone, language, docx)) => new docx.TableCell({
+    children,
     width: { size: widths[index], type: docx.WidthType.DXA },
     shading: zone.id === 'side' ? { fill: 'EAF0F6' } : undefined,
     margins: { top: CELL_PADDING, bottom: CELL_PADDING, left: CELL_PADDING, right: CELL_PADDING },
   })
+  if (template.sideFullHeight && count === 2) {
+    const side = modelZones.get('side')!
+    const wideChildren = templateZones(template)
+      .filter((zone) => zone.id !== 'side')
+      .flatMap((zone) => zoneParagraphs(modelZones.get(zone.id)!, language, docx))
+    const children = template.columns === 'side-left' ? [
+      cell(side, 0),
+      cell(modelZones.get('main')!, 1, wideChildren),
+    ] : [
+      cell(modelZones.get('main')!, 0, wideChildren),
+      cell(side, 1),
+    ]
+    return new docx.Table({
+      rows: [new docx.TableRow({ children, cantSplit: false })],
+      width: { size: CONTENT_WIDTH, type: docx.WidthType.DXA },
+      columnWidths: widths,
+      layout: docx.TableLayoutType.FIXED,
+      borders: noBorders(docx),
+    })
+  }
+  const rows = templateZones(template).flatMap((zone) => {
+    if (!isFirstPageOnly(zone.id)) return []
+    const full = new docx.TableCell({
+      children: zoneParagraphs(modelZones.get(zone.id)!, language, docx),
+      width: { size: CONTENT_WIDTH, type: docx.WidthType.DXA },
+      columnSpan: count,
+      margins: { top: CELL_PADDING, bottom: CELL_PADDING, left: CELL_PADDING, right: CELL_PADDING },
+    })
+    return [new docx.TableRow({ children: [full], cantSplit: false })]
+  })
+  const before = rows.splice(0, template.banner || template.top ? (template.banner ? 1 : 0) + (template.top ? 1 : 0) : 0)
+  const columnRow = new docx.TableRow({
+    children: columnZones.map((zone, index) => cell(modelZones.get(zone.id)!, index)),
+    cantSplit: false,
+  })
   return new docx.Table({
-    rows: [new docx.TableRow({ children: [cell(zones[0], 0), cell(zones[1], 1)], cantSplit: false })],
+    rows: [...before, columnRow, ...rows],
     width: { size: CONTENT_WIDTH, type: docx.WidthType.DXA },
     columnWidths: widths,
     layout: docx.TableLayoutType.FIXED,
-    borders: {
-      top: { style: docx.BorderStyle.NONE },
-      bottom: { style: docx.BorderStyle.NONE },
-      left: { style: docx.BorderStyle.NONE },
-      right: { style: docx.BorderStyle.NONE },
-      insideHorizontal: { style: docx.BorderStyle.NONE },
-      insideVertical: { style: docx.BorderStyle.NONE },
-    },
+    borders: noBorders(docx),
   })
 }
 
 function documentChildren(model: DocModel, cv: Cv, language: string, docx: DocxModule): FileChild[] {
-  if (cv.templateId === 'une-colonne') return model.zones.flatMap((zone) => zoneParagraphs(zone, language, docx))
-  if (cv.templateId === 'bandeau-deux-colonnes') {
-    const [header, ...columns] = model.zones
-    return [
-      ...zoneParagraphs(header, language, docx),
-      new docx.Table({
-        rows: [new docx.TableRow({
-          children: columns.map((zone) => new docx.TableCell({
-            children: zoneParagraphs(zone, language, docx),
-            margins: { top: CELL_PADDING, bottom: CELL_PADDING, left: CELL_PADDING, right: CELL_PADDING },
-            width: { size: Math.floor(CONTENT_WIDTH / columns.length), type: docx.WidthType.DXA },
-          })),
-          cantSplit: false,
-        })],
-        width: { size: CONTENT_WIDTH, type: docx.WidthType.DXA },
-        columnWidths: columns.map(() => Math.floor(CONTENT_WIDTH / columns.length)),
-        layout: docx.TableLayoutType.FIXED,
-        borders: {
-          top: { style: docx.BorderStyle.NONE },
-          bottom: { style: docx.BorderStyle.NONE },
-          left: { style: docx.BorderStyle.NONE },
-          right: { style: docx.BorderStyle.NONE },
-          insideHorizontal: { style: docx.BorderStyle.NONE },
-          insideVertical: { style: docx.BorderStyle.NONE },
-        },
-      }),
-    ]
-  }
-  return [sideTable(model, cv, language, docx)]
+  return [structureTable(model, cv, language, docx)]
 }
 
 export async function buildDocx(cv: Cv): Promise<Blob> {

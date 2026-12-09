@@ -56,7 +56,7 @@ export function BlockContent({ block, cv, part }: { block: Block; cv: Cv; part?:
     content = <div className="cv-identity">
       {name.visible && name.value.trim() && <b className="cv-name">{name.value}</b>}
       {label.visible && label.value.trim() && <div>{label.value}</div>}
-      {other.map((field, index) => <div key={index}>{field.value}</div>)}
+      {other.length > 0 && <div className="cv-contacts">{other.map((field, index) => <span key={index}>{field.value}</span>)}</div>}
     </div>
   } else if ('text' in block) {
     empty = isRichTextEmpty(block.text)

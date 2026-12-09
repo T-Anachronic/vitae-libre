@@ -5,7 +5,7 @@ import { BasicsForm } from './BasicsForm'
 
 describe('Informations personnelles', () => {
   it('propose de masquer la naissance et la photo pour un CV anglais tant que l’un des deux est visible', () => {
-    const cv = createEmptyCv('CV', 'lateral-gauche', 'en')
+    const cv = createEmptyCv('CV', 'm1', 'en')
     const render = () => renderToStaticMarkup(<BasicsForm basics={cv.basics} language={cv.language} onChange={() => {}} />)
     expect(render()).toContain('Masquer ces champs sur ce CV')
     expect(render()).toContain('lang="en" spellCheck="true"')

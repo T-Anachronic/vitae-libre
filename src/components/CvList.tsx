@@ -8,6 +8,7 @@ import { deleteCv, getMeta, listCvs, saveCv, setMeta } from '../storage/cvStore'
 import { downloadBlob, downloadText } from '../storage/download'
 import { backupIsStale, formatBackupDate, formatCvDate } from './cvListDate'
 import { ImportDropZone } from './ImportDropZone'
+import { TemplatePicker, TemplateThumbnail } from './TemplatePicker'
 
 async function exportCvs(cvs: Cv[]) {
   downloadText(backupFileName(cvs), serializeBackup(cvs))
@@ -64,12 +65,7 @@ function NewCvDialog({ close, created }: { close: () => void; created: (cv: Cv) 
         <button type="button" aria-pressed={language === 'fr'} onClick={() => setLanguage('fr')}>Français</button>
         <button type="button" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>English</button>
       </div></fieldset>
-      <fieldset><legend>Modèle</legend><div className="template-choices">
-        {Object.values(templates).map((item) => <button key={item.id} type="button" disabled={item.id !== 'lateral-gauche'}
-          aria-pressed={template === item.id} onClick={() => setTemplate(item.id)}>
-          <TemplateThumbnail templateId={item.id} /><span>{item.name}</span>{item.id !== 'lateral-gauche' && <small>Bientôt</small>}
-        </button>)}
-      </div></fieldset>
+      <fieldset><legend>Modèle</legend><TemplatePicker selected={template} onSelect={setTemplate} /></fieldset>
       <p className="template-help">Choisis d'abord un modèle : il découpe la page en zones qui accueillent les blocs.</p>
       <label className="check-field"><input type="checkbox" checked={example} onChange={(event) => setExample(event.target.checked)} /> Remplir avec un exemple</label>
       {error && <p role="alert" className="list-error">{error}</p>}
@@ -79,22 +75,17 @@ function NewCvDialog({ close, created }: { close: () => void; created: (cv: Cv) 
   </dialog>
 }
 
-function TemplateThumbnail({ templateId }: { templateId: TemplateId }) {
-  return <span aria-hidden="true" className={`template-thumbnail thumbnail-${templateId}`}>
-    {templates[templateId].zones.map((zone) => <span key={zone.id} className={`thumbnail-${zone.id}`} />)}
-  </span>
-}
-
 function CvRow({ cv, change }: { cv: Cv; change: (operation: () => Promise<void>) => void }) {
   function rename() {
     const name = window.prompt('Nouveau nom du CV :', cv.name)
     if (name?.trim() && name.trim() !== cv.name) change(() => saveCv(renameCv(cv, name.trim())))
   }
   return <tr>
-    <td><TemplateThumbnail templateId={cv.templateId} /></td>
+    <td><TemplateThumbnail template={templates[cv.templateId]} /></td>
     <td><a href={`#/cv/${encodeURIComponent(cv.id)}`}>{cv.name}</a></td>
     <td><span className={`status-dot status-${cv.status}`} />{statuses[cv.status]}</td>
-    <td>{templates[cv.templateId].name}</td><td>{cv.language === 'fr' ? 'Français' : 'English'}</td><td>{formatCvDate(cv.updatedAt)}</td>
+    <td>n° {templates[cv.templateId].number} · {templates[cv.templateId].name}</td>
+    <td>{cv.language === 'fr' ? 'Français' : 'English'}</td><td>{formatCvDate(cv.updatedAt)}</td>
     <td><div className="row-actions">
       <a href={`#/cv/${encodeURIComponent(cv.id)}`}>Ouvrir</a>
       <button type="button" onClick={() => change(() => saveCv(duplicateCv(cv)))}>Dupliquer</button>

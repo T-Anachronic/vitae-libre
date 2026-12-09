@@ -4,7 +4,7 @@ import type { Cv, CvLanguage } from './types'
 
 export function createExampleCv(language: CvLanguage): Cv {
   const en = language === 'en'
-  const cv = createEmptyCv(en ? 'Camille Example CV' : 'CV de Camille Exemple', 'lateral-gauche', language)
+  const cv = createEmptyCv(en ? 'Camille Example CV' : 'CV de Camille Exemple', 'm1', language)
   cv.basics.name.value = en ? 'Camille Example' : 'Camille Exemple'
   cv.basics.label.value = en ? 'Digital Project Manager' : 'Chargée de projet numérique'
   cv.basics.location.value = en ? 'London' : 'Lyon'

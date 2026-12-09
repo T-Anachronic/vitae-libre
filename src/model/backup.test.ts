@@ -28,21 +28,21 @@ describe('copie de secours', () => {
   })
 
   it('accepte un CV seul', () => {
-    const cv = createEmptyCv('Seul', 'lateral-gauche', 'fr')
+    const cv = createEmptyCv('Seul', 'm1', 'fr')
     const result = parseBackup(JSON.stringify(cv), [])
     expect(result.cvs).toHaveLength(1)
     expect(result.cvs[0].name).toBe('Seul')
   })
 
   it('ajoute (importé) en cas de collision de nom et ne réutilise pas les id', () => {
-    const cv = createEmptyCv('Mon CV', 'lateral-gauche', 'fr')
+    const cv = createEmptyCv('Mon CV', 'm1', 'fr')
     const result = parseBackup(serializeBackup([cv]), [cv])
     expect(result.cvs[0].name).toBe('Mon CV (importé)')
     expect(result.cvs[0].id).not.toBe(cv.id)
   })
 
   it('ignore un CV illisible', () => {
-    const cv = createEmptyCv('Bon', 'lateral-gauche', 'fr')
+    const cv = createEmptyCv('Bon', 'm1', 'fr')
     const text = JSON.stringify({ format: 'vitae-libre', formatVersion: 1, exportedAt: '', cvs: [cv, { n: 1 }] })
     const result = parseBackup(text, [])
     expect(result.cvs).toHaveLength(1)
@@ -50,7 +50,7 @@ describe('copie de secours', () => {
   })
 
   it('nomme les fichiers', () => {
-    const cv = createEmptyCv('Mon CV Été', 'lateral-gauche', 'fr')
+    const cv = createEmptyCv('Mon CV Été', 'm1', 'fr')
     expect(backupFileName([cv])).toBe('mon-cv-ete.vitae.json')
     expect(backupFileName([cv, cv], new Date(2026, 11, 2))).toBe('vitae-libre-sauvegarde-2026-12-02.json')
   })

@@ -109,7 +109,7 @@ describe('Gestion de l’éditeur', () => {
     const added = cvReducer(removed, { type: 'addAt', blockType: 'identity', zone: 'main', index: 0 })
     expect(added.cv.blocks.filter((block) => block.type === 'identity')).toHaveLength(1)
     expect(added.cv.blocks.find((block) => block.type === 'identity')?.zone).toBe('main')
-    const empty = { cv: createEmptyCv('CV', 'lateral-gauche', 'fr'), selectedBlockId: null, editingBlockId: null }
+    const empty = { cv: createEmptyCv('CV', 'm1', 'fr'), selectedBlockId: null, editingBlockId: null }
     expect(cvReducer(empty, { type: 'add', blockType: 'identity' }).cv.blocks).toHaveLength(1)
   })
 
@@ -226,7 +226,9 @@ describe('Gestion de l’éditeur', () => {
   it('modifie la mise en page en appliquant les bornes', () => {
     const state = initialState()
     const result = cvReducer(state, { type: 'setLayout', layout: { columnSplit: 100 } })
-    expect(result.cv.layout).toEqual({ columnSplit: 80, headerHeight: 25 })
+    expect(result.cv.layout).toEqual({
+      columnSplit: 90, headerHeight: 18, topHeight: 14, bottomHeight: 22, footerHeight: 12,
+    })
     expect(state.cv.layout.columnSplit).toBe(34)
   })
 })

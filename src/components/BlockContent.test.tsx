@@ -6,7 +6,7 @@ import { BlockContent } from './BlockContent'
 
 describe('Contenu du CV', () => {
   it('affiche toutes les informations personnelles visibles', () => {
-    const cv = createEmptyCv('CV', 'lateral-gauche', 'fr')
+    const cv = createEmptyCv('CV', 'm1', 'fr')
     cv.basics.name = { value: 'Camille', visible: true }
     cv.basics.label = { value: 'Développeuse', visible: false }
     cv.basics.email.value = 'camille@exemple.fr'
@@ -18,7 +18,7 @@ describe('Contenu du CV', () => {
   })
 
   it('affiche le texte intégral et tous les éléments sans résumé', () => {
-    const cv = createEmptyCv('CV', 'lateral-gauche', 'fr')
+    const cv = createEmptyCv('CV', 'm1', 'fr')
     const summary = createBlock('summary', 'main')
     if (summary.type !== 'summary') throw new Error('Type de bloc incorrect')
     summary.text = richTextFromPlain('Premier paragraphe\nDeuxième paragraphe')
@@ -33,12 +33,12 @@ describe('Contenu du CV', () => {
   })
 
   it('montre le message vide si aucun contenu n’est renseigné', () => {
-    const cv = createEmptyCv('CV', 'lateral-gauche', 'fr')
+    const cv = createEmptyCv('CV', 'm1', 'fr')
     expect(renderToStaticMarkup(<BlockContent block={createBlock('summary', 'main')} cv={cv} />)).toContain('Vide : clique')
   })
 
   it('sépare le nom et le niveau sans caractère ajouté, même si le nom est vide', () => {
-    const cv = createEmptyCv('CV', 'lateral-gauche', 'fr')
+    const cv = createEmptyCv('CV', 'm1', 'fr')
     const block = createBlock('skills', 'main')
     if (block.type !== 'skills') throw new Error('Type de bloc incorrect')
     block.items.push({ id: '1', name: 'Savoir-être', level: 'Confirmé', description: richTextFromPlain('') })
@@ -50,7 +50,7 @@ describe('Contenu du CV', () => {
   })
 
   it('affiche la naissance et les périodes dans la langue du CV', () => {
-    const cv = createEmptyCv('CV', 'lateral-gauche', 'en')
+    const cv = createEmptyCv('CV', 'm1', 'en')
     cv.basics.birthDate.value = '1990-03-12'
     const identity = createBlock('identity', 'side')
     expect(renderToStaticMarkup(<BlockContent block={identity} cv={cv} />)).toContain('12 March 1990')

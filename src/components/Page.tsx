@@ -14,6 +14,11 @@ import type { CvAction } from '../state/cvReducer'
 import { zoneLabel } from './pageUtils'
 import type { DragSource, DropTarget } from './pageUtils'
 import { BlockContent } from './BlockContent'
+import { zoneLabels } from '../model/labels'
+import type { LayoutBand } from '../model/types'
+import { templates } from '../model/templates'
+import { bandBoxes } from '../model/pageMetrics'
+import { BAND_MAX, BAND_MIN, COLUMN_MAX, COLUMN_MIN } from '../model/cv'
 
 export type IconName = 'models' | 'blocks' | 'information' | 'layout' | 'photo' | 'import' | 'plus' |
   'edit' | 'brush' | 'up' | 'down' | 'visible' | 'hidden' | 'duplicate' | 'delete'
@@ -182,7 +187,8 @@ export function PageZone({ zone, pageIndex, pieces, isLast, cv, selectedBlockId,
   const activeId = active?.kind === 'block' ? active.blockId : null
   const remainingCount = blocks.filter((block) => block.id !== activeId).length
   return (
-    <section ref={setNodeRef} className={`page-zone zone-${zone}${isOver ? ' zone-over' : ''}`} aria-label={zoneLabel(cv, zone)}>
+    <section ref={setNodeRef} className={`page-zone zone-${zone}${isOver ? ' zone-over' : ''}`} aria-label={zoneLabel(cv, zone)}
+      style={{ gridArea: zone }}>
       <div className="zone-content">
         {blocks.length === 0 && pageIndex === 0 && <p className="empty-zone" lang="fr">Glisse un bloc ici</p>}
         <SortableContext items={pieces.map(pieceKey)} strategy={verticalListSortingStrategy}>
@@ -204,20 +210,37 @@ export function PageZone({ zone, pageIndex, pieces, isLast, cv, selectedBlockId,
           {isLast && target?.zone === zone && target.index === remainingCount && <span className="drop-indicator end" />}
         </SortableContext>
       </div>
-      <span className="zone-label" lang="fr">{zoneLabel(cv, zone)}</span>
+      {!isLast && pieces.length > 0 && <span className="zone-continues" lang="fr">Suite en page {pageIndex + 2} ↓</span>}
+      <span className="zone-label" lang={cv.language}>{zoneLabel(cv, zone)}</span>
     </section>
   )
 }
 
-export function ZoneSeparator({ axis, cv, pageIndex = 0, dispatch }: {
-  axis: 'columnSplit' | 'headerHeight'; cv: Cv; pageIndex?: number; dispatch: Dispatch<CvAction>
+export function ZoneSeparator({ axis, cv, minimum = 0, dispatch }: {
+  axis: 'columnSplit' | LayoutBand; cv: Cv; minimum?: number; pageIndex?: number; dispatch: Dispatch<CvAction>
 }) {
   const [dragging, setDragging] = useState(false)
   const pointerId = useRef<number | null>(null)
   const vertical = axis === 'columnSplit'
   const value = cv.layout[axis]
+  const band = axis === 'headerHeight' ? 'header'
+    : axis === 'topHeight' ? 'top'
+      : axis === 'bottomHeight' ? 'bottom'
+        : axis === 'footerHeight' ? 'footer' : null
+  const template = templates[cv.templateId]
+  const box = band ? bandBoxes(template, cv.layout)[band] : undefined
+  // Les bandes du haut se règlent par leur bord bas, celles du bas par leur bord haut
+  const fromTop = band === 'header' || band === 'top'
+  const separatorTop = box ? (fromTop ? box.bottom : box.top) : 0
+  const columnsTop = template.sideFullHeight ? 0
+    : (template.banner ? cv.layout.headerHeight : 0) + (template.top ? cv.layout.topHeight : 0)
+  const columnsBottom = template.sideFullHeight ? 0
+    : (template.bottom ? cv.layout.bottomHeight : 0) + (template.footer ? cv.layout.footerHeight : 0)
 
   function changeValue(next: number) {
+    // Une bande ne descend jamais sous la hauteur de son contenu : la ligne s'arrête là
+    if (!vertical) next = Math.max(minimum, next)
+    if (next === value) return
     dispatch({ type: 'setLayout', layout: { [axis]: next } })
   }
 
@@ -235,8 +258,9 @@ export function ZoneSeparator({ axis, cv, pageIndex = 0, dispatch }: {
     // Rapport entre deux mesures à l'écran : il ne dépend pas de l'échelle de la feuille.
     const rect = event.currentTarget.closest('.page')?.getBoundingClientRect()
     if (!rect || rect.width === 0 || rect.height === 0) return
-    const percent = vertical ? (event.clientX - rect.left) / rect.width : (event.clientY - rect.top) / rect.height
-    changeValue(Math.round(percent * 100))
+    const percent = (vertical ? (event.clientX - rect.left) / rect.width : (event.clientY - rect.top) / rect.height) * 100
+    const measured = vertical || !box ? percent : fromTop ? percent - box.top : box.bottom - percent
+    changeValue(Math.round(measured))
   }
 
   function handlePointerEnd(event: ReactPointerEvent<HTMLDivElement>) {
@@ -251,8 +275,9 @@ export function ZoneSeparator({ axis, cv, pageIndex = 0, dispatch }: {
     const increment = event.shiftKey ? 5 : 1
     let next: number
     if (event.key === 'Home') next = defaultLayout(cv.templateId)[axis]
-    else if (event.key === (vertical ? 'ArrowLeft' : 'ArrowUp')) next = value - increment
-    else if (event.key === (vertical ? 'ArrowRight' : 'ArrowDown')) next = value + increment
+    // La flèche déplace la ligne dans son sens : pour une bande du bas, monter la ligne l'agrandit
+    else if (event.key === (vertical ? 'ArrowLeft' : 'ArrowUp')) next = fromTop || vertical ? value - increment : value + increment
+    else if (event.key === (vertical ? 'ArrowRight' : 'ArrowDown')) next = fromTop || vertical ? value + increment : value - increment
     else return
     event.preventDefault()
     event.stopPropagation()
@@ -261,13 +286,13 @@ export function ZoneSeparator({ axis, cv, pageIndex = 0, dispatch }: {
 
   return (
     <div role="separator" tabIndex={0} aria-orientation={vertical ? 'vertical' : 'horizontal'}
-      aria-label={vertical ? 'Largeur de la zone latérale' : 'Hauteur du bandeau'}
-      aria-valuenow={value} aria-valuemin={vertical ? 20 : 12} aria-valuemax={vertical ? 80 : 40}
+      aria-label={vertical ? 'Largeur de la colonne' : band ? `Hauteur : ${zoneLabels[cv.language][band]}` : 'Hauteur'}
+      aria-valuenow={value} aria-valuemin={vertical ? COLUMN_MIN : Math.max(BAND_MIN, minimum)} aria-valuemax={vertical ? COLUMN_MAX : BAND_MAX}
       aria-valuetext={`${value} %`}
       className={`zone-separator ${vertical ? 'vertical' : 'horizontal'}${dragging ? ' dragging' : ''}`}
       style={vertical
-        ? { left: `${value}%`, top: cv.templateId === 'bandeau-deux-colonnes' && pageIndex === 0 ? `${cv.layout.headerHeight}%` : 0 }
-        : { top: `${value}%` }}
+        ? { left: `${value}%`, top: `${columnsTop}%`, bottom: `${columnsBottom}%` }
+        : { top: `${separatorTop}%`, left: `${box?.left ?? 0}%`, right: `${100 - (box?.right ?? 100)}%` }}
       onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd} onLostPointerCapture={() => { pointerId.current = null; setDragging(false) }}
       onKeyDown={handleKeyDown} onDoubleClick={(event) => {

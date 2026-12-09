@@ -1,18 +1,51 @@
 import { blockLabels, defaultBlockTitle } from './labels'
-import { templates } from './templates'
+import { defaultZoneFor, migrationTemplateId, templateZones, templates } from './templates'
 import { emptyRichText, richTextFromPlain, sanitizeRichText } from './richText'
 import type { Basics, Block, BlockType, Cv, CvLanguage, CvLayout, CvStatus, EducationItem, ExperienceItem, ReferenceItem, SimpleItem, TemplateId, VisibleField, ZoneId } from './types'
 
 export type BlockItem = ExperienceItem | EducationItem | SimpleItem | ReferenceItem
 
 export function defaultLayout(templateId: TemplateId): CvLayout {
-  const columnSplit: Record<TemplateId, number> = {
-    'lateral-gauche': 34,
-    'lateral-droite': 66,
-    'une-colonne': 50,
-    'bandeau-deux-colonnes': 50,
+  const columns = templates[templateId].columns
+  return {
+    columnSplit: columns === 'side-right' ? 66 : columns === 'two' || columns === 'one' ? 50 : 34,
+    headerHeight: 18,
+    topHeight: 14,
+    bottomHeight: 22,
+    footerHeight: 12,
   }
-  return { columnSplit: columnSplit[templateId], headerHeight: 25 }
+}
+
+// Bornes de la mise en page : on peut pousser chaque ligne très loin, mais les colonnes gardent au moins 10 % de la page
+export const COLUMN_MIN = 10
+export const COLUMN_MAX = 90
+export const BAND_MIN = 3
+export const BAND_MAX = 85
+const COLUMNS_MIN_HEIGHT = 10
+const bandKeys = [['banner', 'headerHeight'], ['top', 'topHeight'], ['bottom', 'bottomHeight'], ['footer', 'footerHeight']] as const
+
+export function clampLayout(layout: CvLayout, templateId: TemplateId, changed?: keyof CvLayout): CvLayout {
+  const template = templates[templateId]
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)))
+  const result: CvLayout = {
+    columnSplit: clamp(layout.columnSplit, COLUMN_MIN, COLUMN_MAX),
+    headerHeight: clamp(layout.headerHeight, BAND_MIN, BAND_MAX),
+    topHeight: clamp(layout.topHeight, BAND_MIN, BAND_MAX),
+    bottomHeight: clamp(layout.bottomHeight, BAND_MIN, BAND_MAX),
+    footerHeight: clamp(layout.footerHeight, BAND_MIN, BAND_MAX),
+  }
+  // Les bandes présentes dans le modèle ne peuvent pas manger toute la page
+  const present = bandKeys.filter(([flag]) => template[flag]).map(([, key]) => key)
+  const room = 100 - COLUMNS_MIN_HEIGHT
+  // On réduit d'abord la bande qu'on vient de pousser, puis les autres (du bas vers le haut)
+  const order = [...(changed && present.includes(changed as typeof present[number]) ? [changed as typeof present[number]] : []),
+    ...present.slice().reverse().filter((key) => key !== changed)]
+  for (const key of order) {
+    const excess = present.reduce((sum, item) => sum + result[item], 0) - room
+    if (excess <= 0) break
+    result[key] = Math.max(BAND_MIN, result[key] - excess)
+  }
+  return result
 }
 
 function emptyField(): VisibleField {
@@ -183,9 +216,9 @@ function normalizedText(value: unknown) {
 export function normalizeCv(value: unknown): Cv | null {
   if (!record(value) || value.schemaVersion !== 1 || typeof value.id !== 'string' || !value.id.trim() ||
     typeof value.name !== 'string' || !Array.isArray(value.blocks)) return null
-  const templateId = value.templateId === undefined ? 'lateral-gauche' : value.templateId
-  if (typeof templateId !== 'string' || !Object.hasOwn(templates, templateId)) return null
-  const template = templates[templateId as TemplateId]
+  const legacyTemplate = value.templateId
+  const templateId = migrationTemplateId(legacyTemplate)
+  const template = templates[templateId]
   const statuses: CvStatus[] = ['en-cours', 'termine', 'exporte', 'archive']
   if (value.status !== undefined && !statuses.includes(value.status as CvStatus)) return null
   if (value.language !== undefined && value.language !== 'fr' && value.language !== 'en') return null
@@ -211,8 +244,14 @@ export function normalizeCv(value: unknown): Cv | null {
   const layout = record(value.layout) ? value.layout : {}
   const columnSplit = layout.columnSplit ?? defaults.columnSplit
   const headerHeight = layout.headerHeight ?? defaults.headerHeight
+  const topHeight = layout.topHeight ?? defaults.topHeight
+  const bottomHeight = layout.bottomHeight ?? defaults.bottomHeight
+  const footerHeight = layout.footerHeight ?? defaults.footerHeight
   if (typeof columnSplit !== 'number' || !Number.isFinite(columnSplit) ||
-    typeof headerHeight !== 'number' || !Number.isFinite(headerHeight)) return null
+    typeof headerHeight !== 'number' || !Number.isFinite(headerHeight) ||
+    typeof topHeight !== 'number' || !Number.isFinite(topHeight) ||
+    typeof bottomHeight !== 'number' || !Number.isFinite(bottomHeight) ||
+    typeof footerHeight !== 'number' || !Number.isFinite(footerHeight)) return null
   const ids = new Set<string>()
   const blocks: Block[] = []
   for (const source of value.blocks) {
@@ -220,8 +259,13 @@ export function normalizeCv(value: unknown): Cv | null {
       typeof source.type !== 'string' || !Object.hasOwn(blockLabels, source.type)) return null
     ids.add(source.id)
     const type = source.type as BlockType
-    const zone = source.zone === undefined ? template.defaultZones[type] : source.zone
-    if (typeof zone !== 'string' || !template.zones.some((item) => item.id === zone) ||
+    let sourceZone = source.zone === undefined ? defaultZoneFor(template, type) : source.zone
+    if (legacyTemplate === 'm16' && sourceZone === 'col1') sourceZone = 'main'
+    if (legacyTemplate === 'm16' && sourceZone === 'col2') sourceZone = 'side'
+    const zone = templateZones(template).some((item) => item.id === sourceZone)
+      ? sourceZone
+      : defaultZoneFor(template, type)
+    if (typeof zone !== 'string' ||
       (source.title !== undefined && typeof source.title !== 'string') ||
       (source.visible !== undefined && typeof source.visible !== 'boolean')) return null
     const block = createBlock(type, zone as ZoneId, value.language ?? 'fr')
@@ -259,14 +303,14 @@ export function normalizeCv(value: unknown): Cv | null {
   return {
     schemaVersion: 1, id: value.id, name: value.name, status: (value.status ?? 'en-cours') as CvStatus,
     templateId: template.id, language: value.language ?? 'fr', createdAt, updatedAt, basics, blocks,
-    layout: { columnSplit: Math.max(20, Math.min(80, columnSplit)), headerHeight: Math.max(12, Math.min(40, headerHeight)) },
+    layout: clampLayout({ columnSplit, headerHeight, topHeight, bottomHeight, footerHeight }, template.id),
   }
 }
 
 export function addBlock(cv: Cv, type: BlockType, zone?: ZoneId): Cv {
   if (type === 'identity' && cv.blocks.some((block) => block.type === 'identity')) return cv
   const result = copyCv(cv)
-  result.blocks.push(createBlock(type, zone ?? templates[cv.templateId].defaultZones[type], cv.language))
+  result.blocks.push(createBlock(type, zone ?? defaultZoneFor(templates[cv.templateId], type), cv.language))
   return result
 }
 
@@ -332,23 +376,21 @@ export function setTemplate(cv: Cv, templateId: TemplateId): Cv {
   result.templateId = templateId
   result.layout = defaultLayout(templateId)
   for (const block of result.blocks) {
-    if (!template.zones.some((zone) => zone.id === block.zone)) block.zone = template.fallbackZone
+    // L'identité suit toujours la place prévue par le modèle (le nom va dans le bandeau s'il existe)
+    if (block.type === 'identity' || !templateZones(template).some((zone) => zone.id === block.zone)) {
+      block.zone = defaultZoneFor(template, block.type)
+    }
   }
   return result
 }
 
 export function setLayout(cv: Cv, partial: Partial<CvLayout>): Cv {
-  const { columnSplit = cv.layout.columnSplit, headerHeight = cv.layout.headerHeight } = partial
-  if (!Number.isFinite(columnSplit) || !Number.isFinite(headerHeight)) {
+  const next = { ...cv.layout, ...partial }
+  if (Object.values(next).some((value) => !Number.isFinite(value))) {
     throw new RangeError('Les dimensions doivent être des nombres finis.')
   }
-  return {
-    ...copyCv(cv),
-    layout: {
-      columnSplit: Math.min(80, Math.max(20, columnSplit)),
-      headerHeight: Math.min(40, Math.max(12, headerHeight)),
-    },
-  }
+  const changed = Object.keys(partial)[0] as keyof CvLayout | undefined
+  return { ...copyCv(cv), layout: clampLayout(next, cv.templateId, changed) }
 }
 
 export function setStatus(cv: Cv, status: CvStatus): Cv {

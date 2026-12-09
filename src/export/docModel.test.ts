@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createBlock } from '../model/cv'
+import { createBlock, setTemplate } from '../model/cv'
 import { createExampleCv } from '../model/example'
 import { cvToDocModel } from './docModel'
 
@@ -48,5 +48,15 @@ describe('modèle intermédiaire Word', () => {
     expect(block?.kind === 'items' && block.items.at(-1)?.level).toBe('Expert')
     expect(block?.kind === 'items' && block.items.at(-1)?.title).toBe('Cuisine')
     expect(block?.kind === 'items' && block.items.at(-1)?.subtitle).toBeUndefined()
+  })
+
+  it('décrit un modèle avec bandeau et pied', () => {
+    const model = cvToDocModel(setTemplate(createExampleCv('fr'), 'm15'))
+    expect(model.zones.map((zone) => zone.id)).toEqual(['header', 'main', 'footer'])
+  })
+
+  it('décrit une colonne étroite pleine hauteur avec son bandeau', () => {
+    const model = cvToDocModel(setTemplate(createExampleCv('fr'), 'm25'))
+    expect(model.zones.map((zone) => zone.id)).toEqual(['header', 'side', 'main', 'footer'])
   })
 })

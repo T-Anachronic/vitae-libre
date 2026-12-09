@@ -6,7 +6,7 @@ import { BlockForm } from './BlockForm'
 
 describe('Formulaire des blocs', () => {
   it('propose les niveaux anglais et laisse un champ de texte libre', () => {
-    const cv = createEmptyCv('CV', 'lateral-gauche', 'en')
+    const cv = createEmptyCv('CV', 'm1', 'en')
     const block = createBlock('languages', 'side', 'en')
     if (block.type !== 'languages') throw new Error('Type de bloc incorrect')
     block.items.push({ id: 'item', name: 'English', level: 'Personal level', description: richTextFromPlain('') })

@@ -69,11 +69,12 @@ button:not(:disabled) { cursor: pointer; }
 .preview-area { flex: 1 1 616px; min-width: 280px; min-height: 0; overflow: auto; padding: 28px 14px; scrollbar-gutter: stable; }
 .sheet-viewport { width: 100%; }
 .preview-heading { margin: 0 0 12px; color: #57606A; font-size: 13px; }
-.sheet-banner { margin: 0 0 12px; }
-.sheet-banner p { margin: 0 0 6px; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+.sheet-banner { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; min-height: 32px; margin: 0 0 8px; }
+.sheet-banner p { margin: 0; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
 .sheet-banner .info { display: inline-block; background: #FDECEA; border: 1px solid #F1B5AE; color: #A1322B; font-weight: 600; }
 .sheet-banner .info::before { content: "ⓘ "; }
 .sheet-banner .warning { display: inline-block; background: #FDECEA; border: 1px solid #A1322B; color: #A1322B; font-weight: 700; }
+.sheet-banner .error { display: inline-block; background: #FDECEA; border: 1px solid #A1322B; color: #A1322B; font-weight: 700; }
 .sheet-scaler { margin: 0 auto; }
 .sheet { display: flex; flex-direction: column; gap: 24px; transform-origin: top left; }
 .sheet-page-wrap { flex: none; }
@@ -84,13 +85,23 @@ button:not(:disabled) { cursor: pointer; }
 }
 .measure-box { position: fixed; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
 .measure-box .page-zone { border-width: 1px; }
-.page-bandeau-deux-colonnes .zone-header { grid-column: 1 / -1; }
 .page-zone { position: relative; min-width: 0; min-height: 0; border: 1px dashed #b5c3d0; container-type: inline-size; }
 .zone-side { background: #EAF0F6; }
+.zone-header { background: #F1F6FB; }
+.zone-top { background: #F6F9FC; }
+.zone-bottom { background: #F7FAFD; }
+.zone-footer { background: #F1F4F8; }
+/* Les bandes de la page 1 ne débordent jamais hors de la feuille : le surplus est caché et signalé en rouge */
+.zone-header, .zone-top, .zone-bottom, .zone-footer { overflow: hidden; }
+.zone-header .zone-content, .zone-top .zone-content, .zone-bottom .zone-content, .zone-footer .zone-content { padding: 12px 10px; }
+.measure-box .zone-header .zone-content, .measure-box .zone-top .zone-content, .measure-box .zone-bottom .zone-content, .measure-box .zone-footer .zone-content { padding: 12px 10px; }
+/* Dans une bande, l'étiquette de zone passe en haut à droite pour ne pas couvrir le contenu */
+.zone-header .zone-label, .zone-top .zone-label, .zone-bottom .zone-label, .zone-footer .zone-label { top: 3px; bottom: auto; left: auto; right: 6px; }
 .page-zone.zone-over { border-color: #2F5D8A; }
-.zone-content { height: 100%; overflow: visible; padding: 28px 10px 40px; }
+.zone-content { height: 100%; overflow: visible; padding: 22px 10px 24px; }
 .measure-box .zone-content { height: auto; }
-.zone-label { position: absolute; bottom: 8px; left: 8px; color: #57606A; font-size: 10px; pointer-events: none; }
+.zone-continues { position: absolute; bottom: 4px; right: 8px; padding: 1px 6px; border-radius: 4px; background: #2F5D8A; color: white; font-size: 10px; pointer-events: none; }
+.zone-label { position: absolute; bottom: 6px; left: 8px; color: #57606A; font-size: 10px; pointer-events: none; }
 .empty-zone { position: absolute; top: 50%; left: 8px; right: 8px; margin: 0; transform: translateY(-50%); text-align: center; color: #57606A; font-size: 11px; line-height: 1.4; pointer-events: none; }
 .sortable-slot { position: relative; display: flow-root; }
 .page-block-wrap { position: relative; margin-bottom: 8px; transition: margin .15s ease; }
@@ -112,6 +123,9 @@ button:not(:disabled) { cursor: pointer; }
 .page-block-content .block-hidden { display: block; margin-top: 5px; color: #57606A; }
 .cv-name { display: block; font-size: 1.35em; }
 .cv-identity > div { margin-top: 2px; }
+.cv-contacts > span { display: block; margin-top: 2px; }
+/* Dans une bande pleine largeur, les coordonnées se suivent sur la ligne (sans tiret, seulement un espace) */
+.zone-header .cv-contacts, .zone-top .cv-contacts, .zone-bottom .cv-contacts, .zone-footer .cv-contacts { display: flex; flex-wrap: wrap; column-gap: 18px; }
 .cv-item { margin-top: 8px; }
 .cv-item-heading { display: flex; justify-content: space-between; gap: 6px; }
 .cv-period { color: #57606A; flex-shrink: 0; }
@@ -298,13 +312,13 @@ button:not(:disabled) { cursor: pointer; }
 .template-choices small { color: #57606A; }
 .template-thumbnail { display: grid; width: 36px; height: 50px; border: 1px solid #aeb8c2; background: white; flex: none; }
 .template-choices .template-thumbnail { width: 58px; height: 82px; }
-.thumbnail-lateral-gauche { grid-template-columns: 34% 66%; }
-.thumbnail-lateral-droite { grid-template-columns: 66% 34%; }
-.thumbnail-une-colonne { grid-template-rows: 25% 75%; }
-.thumbnail-bandeau-deux-colonnes { grid-template: 25% 75% / 50% 50%; }
-.thumbnail-bandeau-deux-colonnes .thumbnail-header { grid-column: span 2; }
 .template-thumbnail > span { border: 1px solid #d8dee4; }
-.template-thumbnail .thumbnail-side, .template-thumbnail .thumbnail-header { background: #e7eff7; }
+.template-thumbnail .thumbnail-side { background: #e7eff7; }
+.template-thumbnail .thumbnail-header, .template-thumbnail .thumbnail-top,
+.template-thumbnail .thumbnail-bottom, .template-thumbnail .thumbnail-footer { background: #f3f7fb; }
+.template-choices em { color: #2F5D8A; font-size: 10px; font-style: normal; }
+.template-picker.compact .template-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.models-panel { padding-bottom: 24px; }
 .template-help { color: #57606A; font-size: 13px; }
 .dialog-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
@@ -337,7 +351,7 @@ button:not(:disabled) { cursor: pointer; }
   html, body, #root { height: auto; margin: 0; background: white; }
   .app, .workspace, .preview-area, .editor-shell { display: block; height: auto; min-height: 0; padding: 0; overflow: visible; }
   .editor-header, header, .toolbar, .library, .panel, .side-panel, .sheet-banner, .preview-heading, .page-label, .measure-box,
-  .language-notice, .export-notice, .storage-warning, .export-menu, .zone-label, .empty-zone, .drop-indicator,
+  .zone-continues, .language-notice, .export-notice, .storage-warning, .export-menu, .zone-label, .empty-zone, .drop-indicator,
   .zone-separator, .block-actions, .page-block, .block-empty, .block-hidden, .page-block-shell.muted, .drag-overlay,
   .workspace > section { display: none !important; }
   .sheet-viewport, .sheet-scaler { width: auto !important; height: auto !important; }

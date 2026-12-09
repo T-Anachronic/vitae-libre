@@ -17,6 +17,7 @@ import { BasicsForm } from './components/BasicsForm'
 import { EditorPanel } from './components/EditorPanel'
 import { blockHasInvalidPeriod } from './components/dateValidation'
 import { ImportDropZone } from './components/ImportDropZone'
+import { TemplatePicker } from './components/TemplatePicker'
 import { backupFileName, serializeBackup } from './model/backup'
 import { setMeta } from './storage/cvStore'
 import { downloadBlob, downloadText } from './storage/download'
@@ -153,6 +154,7 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
     }
     const closesEditor = Boolean(editingBlockId) && (
       action.type === 'closeEditor' || action.type === 'add' || action.type === 'addAt' ||
+      action.type === 'setTemplate' ||
       action.type === 'remove' || action.type === 'duplicate' || action.type === 'toggleOpen' ||
       (action.type === 'select' && action.blockId !== editingBlockId) ||
       (action.type === 'openEditor' && action.blockId !== editingBlockId) ||
@@ -411,6 +413,13 @@ function Editor({ initialCv, setNavigationGuard, unavailable }: {
                   {(Object.keys(blockLabels) as BlockType[]).map((type) => <LibraryItem key={type} type={type} dispatch={dispatch}
                     disabled={type === 'identity' && cv.blocks.some((block) => block.type === 'identity')} />)}
                 </div>
+              </div>
+            ) : panel === 'models' ? (
+              <div className="models-panel">
+                <h1>Modèles</h1>
+                <p>Choisis une structure. Tes blocs restent dans leur zone si elle existe.</p>
+                <TemplatePicker selected={cv.templateId} onSelect={(templateId) =>
+                  dispatch({ type: 'setTemplate', templateId })} compact />
               </div>
             ) : panel === 'information' && draft ? (
               <form className="information-form" onSubmit={(event) => { event.preventDefault(); saveDraft() }} onKeyDown={(event) => {

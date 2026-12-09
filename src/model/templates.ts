@@ -2,103 +2,121 @@ import type { BlockType, TemplateId, ZoneId } from './types'
 
 export type Template = {
   id: TemplateId
+  number: number
   name: string
-  zones: { id: ZoneId; label: string; width: 'narrow' | 'wide' | 'full' }[]
-  fallbackZone: ZoneId
-  defaultZones: Record<BlockType, ZoneId>
+  banner: boolean
+  top: boolean
+  columns: 'one' | 'side-left' | 'side-right' | 'two'
+  bottom: boolean
+  footer: boolean
+  sideFullHeight: boolean
 }
 
-const lateralZones: Record<BlockType, ZoneId> = {
-  identity: 'side',
-  summary: 'main',
-  experience: 'main',
-  volunteer: 'main',
-  education: 'main',
-  certificates: 'main',
-  skills: 'side',
-  computerSkills: 'side',
-  softSkills: 'side',
-  languages: 'side',
-  awards: 'main',
-  references: 'main',
-  interests: 'side',
-  free: 'main',
+export type TemplateZone = { id: ZoneId; width: 'narrow' | 'wide' | 'full' }
+
+const t = (
+  number: number,
+  name: string,
+  options: Partial<Omit<Template, 'id' | 'number' | 'name'>> = {},
+): Template => ({
+  id: `m${number}` as TemplateId,
+  number,
+  name,
+  banner: false,
+  top: false,
+  columns: 'one',
+  bottom: false,
+  footer: false,
+  sideFullHeight: false,
+  ...options,
+})
+
+export const templateList: Template[] = [
+  t(1, 'Étroite à gauche', { columns: 'side-left' }),
+  t(2, 'Étroite à gauche + pied', { columns: 'side-left', footer: true }),
+  t(3, 'Étroite à droite', { columns: 'side-right' }),
+  t(4, 'Étroite à droite + pied', { columns: 'side-right', footer: true }),
+  t(5, 'Étroite gauche pleine hauteur + pied', { columns: 'side-left', footer: true, sideFullHeight: true }),
+  t(6, 'Étroite droite pleine hauteur + pied', { columns: 'side-right', footer: true, sideFullHeight: true }),
+  t(7, 'Étroite à gauche + bas', { columns: 'side-left', bottom: true }),
+  t(8, 'Étroite à droite + bas', { columns: 'side-right', bottom: true }),
+  t(9, 'Haut + étroite à gauche', { top: true, columns: 'side-left' }),
+  t(10, 'Haut + étroite à droite', { top: true, columns: 'side-right' }),
+  t(11, 'Deux colonnes + bas', { columns: 'two', bottom: true }),
+  t(12, 'Deux colonnes + bas + pied', { columns: 'two', bottom: true, footer: true }),
+  t(13, 'Une colonne + pied', { footer: true }),
+  t(14, 'Bandeau + une colonne', { banner: true }),
+  t(15, 'Bandeau + une colonne + pied', { banner: true, footer: true }),
+  t(16, 'Bandeau + étroite à gauche', { banner: true, columns: 'side-left' }),
+  t(17, 'Bandeau + étroite à gauche + pied', { banner: true, columns: 'side-left', footer: true }),
+  t(18, 'Bandeau + étroite à droite', { banner: true, columns: 'side-right' }),
+  t(19, 'Bandeau + étroite à droite + pied', { banner: true, columns: 'side-right', footer: true }),
+  t(20, 'Bandeau + étroite à gauche + bas', { banner: true, columns: 'side-left', bottom: true }),
+  t(21, 'Bandeau + étroite à droite + bas', { banner: true, columns: 'side-right', bottom: true }),
+  t(22, 'Bandeau + haut + étroite à gauche', { banner: true, top: true, columns: 'side-left' }),
+  t(23, 'Bandeau + haut + étroite à droite', { banner: true, top: true, columns: 'side-right' }),
+  t(24, 'Étroite gauche pleine hauteur + bandeau', { banner: true, columns: 'side-left', sideFullHeight: true }),
+  t(25, 'Étroite gauche pleine hauteur + bandeau + pied', { banner: true, columns: 'side-left', footer: true, sideFullHeight: true }),
+  t(26, 'Étroite droite pleine hauteur + bandeau', { banner: true, columns: 'side-right', sideFullHeight: true }),
+  t(27, 'Étroite droite pleine hauteur + bandeau + pied', { banner: true, columns: 'side-right', footer: true, sideFullHeight: true }),
+]
+
+export const templates = Object.fromEntries(templateList.map((template) => [template.id, template])) as Record<TemplateId, Template>
+
+function columnZones(template: Template): TemplateZone[] {
+  if (template.columns === 'side-left') return [
+    { id: 'side', width: 'narrow' },
+    { id: 'main', width: 'wide' },
+  ]
+  if (template.columns === 'side-right') return [
+    { id: 'main', width: 'wide' },
+    { id: 'side', width: 'narrow' },
+  ]
+  if (template.columns === 'two') return [
+    { id: 'col1', width: 'wide' },
+    { id: 'col2', width: 'wide' },
+  ]
+  return [{ id: 'main', width: 'full' }]
 }
 
-const singleZones: Record<BlockType, ZoneId> = {
-  identity: 'header',
-  summary: 'main',
-  experience: 'main',
-  volunteer: 'main',
-  education: 'main',
-  certificates: 'main',
-  skills: 'main',
-  computerSkills: 'main',
-  softSkills: 'main',
-  languages: 'main',
-  awards: 'main',
-  references: 'main',
-  interests: 'main',
-  free: 'main',
+export function templateZones(template: Template): TemplateZone[] {
+  return [
+    ...(template.banner ? [{ id: 'header' as const, width: 'full' as const }] : []),
+    ...(template.top ? [{ id: 'top' as const, width: 'full' as const }] : []),
+    ...columnZones(template),
+    ...(template.bottom ? [{ id: 'bottom' as const, width: 'full' as const }] : []),
+    ...(template.footer ? [{ id: 'footer' as const, width: 'full' as const }] : []),
+  ]
 }
 
-const bannerZones: Record<BlockType, ZoneId> = {
-  identity: 'header',
-  summary: 'col1',
-  experience: 'col1',
-  volunteer: 'col1',
-  education: 'col1',
-  certificates: 'col1',
-  skills: 'col2',
-  computerSkills: 'col2',
-  softSkills: 'col2',
-  languages: 'col2',
-  awards: 'col1',
-  references: 'col1',
-  interests: 'col2',
-  free: 'col1',
+export function defaultZoneFor(template: Template, type: BlockType): ZoneId {
+  const zones = new Set(templateZones(template).map((zone) => zone.id))
+  if (type === 'identity') {
+    if (zones.has('header')) return 'header'
+    if (zones.has('side')) return 'side'
+    if (zones.has('top')) return 'top'
+  }
+  if (type === 'skills' || type === 'computerSkills' || type === 'softSkills' ||
+    type === 'languages' || type === 'interests') {
+    if (zones.has('side')) return 'side'
+    if (zones.has('col2')) return 'col2'
+  }
+  if (zones.has('main')) return 'main'
+  return 'col1'
 }
 
-export const templates: Record<TemplateId, Template> = {
-  'lateral-gauche': {
-    id: 'lateral-gauche',
-    name: 'Latérale gauche',
-    zones: [
-      { id: 'side', label: 'Colonne latérale', width: 'narrow' },
-      { id: 'main', label: 'Zone principale', width: 'wide' },
-    ],
-    fallbackZone: 'main',
-    defaultZones: { ...lateralZones },
-  },
-  'lateral-droite': {
-    id: 'lateral-droite',
-    name: 'Latérale droite',
-    zones: [
-      { id: 'main', label: 'Zone principale', width: 'wide' },
-      { id: 'side', label: 'Colonne latérale', width: 'narrow' },
-    ],
-    fallbackZone: 'main',
-    defaultZones: { ...lateralZones },
-  },
-  'une-colonne': {
-    id: 'une-colonne',
-    name: 'Une colonne',
-    zones: [
-      { id: 'header', label: 'En-tête', width: 'full' },
-      { id: 'main', label: 'Zone principale', width: 'full' },
-    ],
-    fallbackZone: 'main',
-    defaultZones: singleZones,
-  },
-  'bandeau-deux-colonnes': {
-    id: 'bandeau-deux-colonnes',
-    name: 'Bandeau + deux colonnes',
-    zones: [
-      { id: 'header', label: 'Bandeau', width: 'full' },
-      { id: 'col1', label: 'Colonne 1', width: 'wide' },
-      { id: 'col2', label: 'Colonne 2', width: 'wide' },
-    ],
-    fallbackZone: 'col1',
-    defaultZones: bannerZones,
-  },
+export function isFirstPageOnly(zone: ZoneId): boolean {
+  return zone === 'header' || zone === 'top' || zone === 'bottom' || zone === 'footer'
+}
+
+export function migrationTemplateId(value: unknown): TemplateId {
+  const legacy: Record<string, TemplateId> = {
+    'lateral-gauche': 'm1',
+    'lateral-droite': 'm3',
+    'une-colonne': 'm14',
+    'bandeau-deux-colonnes': 'm16',
+  }
+  if (typeof value === 'string' && Object.hasOwn(templates, value)) return value as TemplateId
+  if (typeof value === 'string' && Object.hasOwn(legacy, value)) return legacy[value]
+  return 'm1'
 }

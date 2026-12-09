@@ -32,6 +32,18 @@ describe('découpage en pages', () => {
     expect(pages[1].zones.main).toEqual([{ blockId: 'a', from: 2, to: 4, title: false, tooLong: false }])
   })
 
+  it('laisse l’espace sous le dernier élément tomber dans la marge du bas', () => {
+    const pages = paginate([{ zone: 'main', blockIds: ['a'] }], capacity(200), { a: { title: 40, items: [80, 80], tail: 20 } })
+    expect(pages).toHaveLength(1)
+    expect(pages[0].zones.main).toEqual([{ blockId: 'a', from: 0, to: 2, title: true, tooLong: false }])
+  })
+
+  it('passe à la page suivante plutôt que déborder d’une colonne très courte', () => {
+    const pages = paginate([{ zone: 'main', blockIds: ['a'] }], capacity(50, 500), { a: items(30, 100, 100) })
+    expect(pages[0].zones.main).toEqual([])
+    expect(pages[1].zones.main).toEqual([{ blockId: 'a', from: 0, to: 2, title: true, tooLong: false }])
+  })
+
   it('ne laisse jamais le titre seul en bas de page', () => {
     const pages = paginate([{ zone: 'main', blockIds: ['a', 'b'] }], capacity(200), { a: { total: 150 }, b: items(30, 40, 40) })
     expect(pages[0].zones.main).toHaveLength(1)
@@ -54,8 +66,20 @@ describe('découpage en pages', () => {
     expect(pages[1].zones.main?.map((piece) => piece.blockId)).toEqual(['b'])
   })
 
+  it('ne déplace pas une zone de pied et signale son débordement', () => {
+    const pages = paginate(
+      [{ zone: 'footer', blockIds: ['a', 'b'] }, { zone: 'main', blockIds: ['m'] }],
+      { first: { footer: 100, main: 100 }, next: { main: 200 } },
+      { a: { total: 60 }, b: { total: 60 }, m: { total: 150 } })
+    expect(pages).toHaveLength(2)
+    expect(pages[1].zones.footer).toBeUndefined()
+    expect(pages[0].zones.footer?.at(-1)?.tooLong).toBe(true)
+  })
+
   it('donne toute la hauteur aux colonnes des pages suivantes', () => {
-    const { first, next } = pageCapacity('une-colonne', { columnSplit: 30, headerHeight: 20 })
+    const { first, next } = pageCapacity('m14', {
+      columnSplit: 30, headerHeight: 20, topHeight: 14, bottomHeight: 22, footerHeight: 8,
+    })
     expect(next.main).toBeGreaterThan(first.main ?? 0)
   })
 })

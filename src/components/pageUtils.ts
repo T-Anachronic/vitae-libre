@@ -1,6 +1,7 @@
 import { closestCenter, pointerWithin } from '@dnd-kit/core'
 import type { CollisionDetection, DragEndEvent, DragMoveEvent } from '@dnd-kit/core'
-import { templates } from '../model/templates'
+import { zoneLabels } from '../model/labels'
+import { templateZones, templates } from '../model/templates'
 import type { BlockType, Cv, ZoneId } from '../model/types'
 
 export type DragSource = { kind: 'library'; blockType: BlockType; title: string } |
@@ -8,8 +9,7 @@ export type DragSource = { kind: 'library'; blockType: BlockType; title: string 
 export type DropTarget = { zone: ZoneId; index: number }
 
 export function zoneLabel(cv: Cv, zoneId: ZoneId): string {
-  if (zoneId === 'side') return 'Zone latérale'
-  return templates[cv.templateId].zones.find((zone) => zone.id === zoneId)?.label ?? zoneId
+  return zoneLabels[cv.language][zoneId]
 }
 
 export const collisionDetection: CollisionDetection = (args) => {
@@ -24,7 +24,7 @@ export function dropTarget(event: DragMoveEvent | DragEndEvent, cv: Cv): DropTar
   if (!event.over) return null
   const data = event.over.data.current
   const zone = data?.zone as ZoneId | undefined
-  if (!zone || !templates[cv.templateId].zones.some((item) => item.id === zone)) return null
+  if (!zone || !templateZones(templates[cv.templateId]).some((item) => item.id === zone)) return null
   const source = event.active.data.current as DragSource | undefined
   const initial = event.activatorEvent
   let y: number | undefined

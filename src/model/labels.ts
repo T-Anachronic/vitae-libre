@@ -1,4 +1,15 @@
-import type { BlockType, CvLanguage } from './types'
+import type { BlockType, CvLanguage, ZoneId } from './types'
+
+export const zoneLabels: Record<CvLanguage, Record<ZoneId, string>> = {
+  fr: {
+    header: 'Bandeau', top: 'Haut', side: 'Colonne étroite', main: 'Zone principale',
+    col1: 'Colonne 1', col2: 'Colonne 2', bottom: 'Bas', footer: 'Pied de page',
+  },
+  en: {
+    header: 'Banner', top: 'Top', side: 'Narrow column', main: 'Main area',
+    col1: 'Column 1', col2: 'Column 2', bottom: 'Bottom', footer: 'Footer',
+  },
+}
 
 export const blockLabels: Record<BlockType, { title: string; description: string }> = {
   identity: { title: 'Identité', description: 'Nom, contact, liens' },

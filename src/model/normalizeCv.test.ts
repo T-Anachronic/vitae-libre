@@ -5,8 +5,8 @@ import { richTextToPlain } from './richText'
 
 describe('Création et lecture des CV', () => {
   it('utilise le modèle et la langue choisis, avec leurs zones', () => {
-    const cv = createEmptyCv('CV', 'bandeau-deux-colonnes', 'en')
-    expect(cv).toMatchObject({ templateId: 'bandeau-deux-colonnes', language: 'en', layout: { columnSplit: 50 } })
+    const cv = createEmptyCv('CV', 'm16', 'en')
+    expect(cv).toMatchObject({ templateId: 'm16', language: 'en', layout: { columnSplit: 34 } })
     expect(cv.blocks).toEqual([])
     expect(createExampleCv('en').language).toBe('en')
   })
@@ -15,8 +15,9 @@ describe('Création et lecture des CV', () => {
     const source = { schemaVersion: 1, id: 'cv', name: 'CV', blocks: [{ id: 'b', type: 'summary', text: 'Bonjour' }] }
     const copy = structuredClone(source)
     const result = normalizeCv(source)
-    expect(result).toMatchObject({ language: 'fr', status: 'en-cours', templateId: 'lateral-gauche',
-      layout: { columnSplit: 34, headerHeight: 25 }, basics: { name: { value: '', visible: true } } })
+    expect(result).toMatchObject({ language: 'fr', status: 'en-cours', templateId: 'm1',
+      layout: { columnSplit: 34, headerHeight: 18, topHeight: 14, bottomHeight: 22, footerHeight: 12 },
+      basics: { name: { value: '', visible: true } } })
     expect(result?.blocks[0]).toMatchObject({ id: 'b', title: 'Titre / Accroche', zone: 'main' })
     const block = result?.blocks[0]
     expect(block?.type === 'summary' && richTextToPlain(block.text)).toBe('Bonjour')
@@ -41,13 +42,33 @@ describe('Création et lecture des CV', () => {
     expect(normalized?.type === 'experience' && normalized.items[0].description).toEqual({
       type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Lien' }] }],
     })
+
+  })
+
+  it.each([
+    ['lateral-gauche', 'm1'],
+    ['lateral-droite', 'm3'],
+    ['une-colonne', 'm14'],
+    ['bandeau-deux-colonnes', 'm16'],
+  ] as const)('migre le modèle %s vers %s', (oldId, newId) => {
+    const cv = createEmptyCv('CV', 'm1', 'fr')
+    const result = normalizeCv({ ...cv, templateId: oldId })
+    expect(result?.templateId).toBe(newId)
+  })
+
+  it('migre les anciennes colonnes du bandeau', () => {
+    const cv = createEmptyCv('CV', 'm1', 'fr')
+    const first = createBlock('experience', 'col1')
+    const second = createBlock('skills', 'col2')
+    const result = normalizeCv({ ...cv, templateId: 'bandeau-deux-colonnes', blocks: [first, second] })
+    expect(result?.blocks.map((block) => block.zone)).toEqual(['main', 'side'])
   })
 
   it('refuse les données inutilisables sans supprimer silencieusement des blocs', () => {
-    const cv = createEmptyCv('CV', 'lateral-gauche', 'fr')
+    const cv = createEmptyCv('CV', 'm1', 'fr')
     expect(normalizeCv(null)).toBeNull()
     expect(normalizeCv({ ...cv, schemaVersion: 2 })).toBeNull()
-    expect(normalizeCv({ ...cv, templateId: 'inconnu' })).toBeNull()
+    expect(normalizeCv({ ...cv, templateId: 'inconnu' })?.templateId).toBe('m1')
     expect(normalizeCv({ ...cv, blocks: [{ id: 'x', type: 'inconnu' }] })).toBeNull()
     const block = createBlock('identity', 'side')
     expect(normalizeCv({ ...cv, blocks: [block, block] })).toBeNull()

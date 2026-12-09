@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { defaultZoneFor, templateList, templateZones } from './templates'
+import type { BlockType } from './types'
+
+describe('modèles structurés', () => {
+  it('définit 27 modèles avec des identifiants et numéros uniques', () => {
+    expect(templateList).toHaveLength(27)
+    expect(new Set(templateList.map((template) => template.id)).size).toBe(27)
+    expect(new Set(templateList.map((template) => template.number)).size).toBe(27)
+    expect(templateList.map((template) => template.number)).toEqual(
+      Array.from({ length: 27 }, (_, index) => index + 1))
+  })
+
+  it('ne place jamais plus de deux zones côte à côte', () => {
+    for (const template of templateList) {
+      expect(templateZones(template).filter((zone) =>
+        zone.id === 'side' || zone.id === 'main' || zone.id === 'col1' || zone.id === 'col2').length).toBeLessThanOrEqual(2)
+    }
+  })
+
+  it('place les types dans une zone existante', () => {
+    const types: BlockType[] = ['identity', 'summary', 'experience', 'volunteer', 'education', 'certificates',
+      'skills', 'computerSkills', 'softSkills', 'languages', 'awards', 'references', 'interests', 'free']
+    for (const template of templateList) {
+      const ids = templateZones(template).map((zone) => zone.id)
+      for (const type of types) expect(ids).toContain(defaultZoneFor(template, type))
+    }
+  })
+})

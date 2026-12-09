@@ -1,7 +1,7 @@
 import { formatBirthDate, formatPeriod } from '../model/dates'
 import { isRichTextEmpty } from '../model/richText'
 import type { RichText } from '../model/richText'
-import { templates } from '../model/templates'
+import { templateZones, templates } from '../model/templates'
 import type { Cv, EducationItem, ExperienceItem, ReferenceItem, SimpleItem, ZoneId } from '../model/types'
 
 export type DocIdentityField = { text: string; kind: 'email' | 'website' | 'text' }
@@ -64,7 +64,7 @@ function itemModel(item: Item, cv: Cv): DocItem {
 
 export function cvToDocModel(cv: Cv): DocModel {
   const author = cv.basics.name.visible ? cv.basics.name.value.trim() || undefined : undefined
-  const zones = templates[cv.templateId].zones.map((zone): DocZone => ({
+  const zones = templateZones(templates[cv.templateId]).map((zone): DocZone => ({
     id: zone.id,
     width: zone.width,
     blocks: cv.blocks.filter((block) => block.visible && block.zone === zone.id).map((block): DocBlock => {

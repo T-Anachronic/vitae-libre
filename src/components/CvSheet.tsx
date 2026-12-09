@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, RefObject } from 'react'
-import { PAGE_HEIGHT, PAGE_WIDTH, hasHeader, pageCapacity, zoneWidthPercents } from '../model/pageMetrics'
+import { PAGE_HEIGHT, PAGE_WIDTH, bandMinimums, fitLayout, pageCapacity, pageGrid, zoneWidthPercents } from '../model/pageMetrics'
 import { paginate } from '../model/pagination'
 import type { BlockHeights } from '../model/pagination'
-import { templates } from '../model/templates'
-import type { Cv } from '../model/types'
+import { zoneLabels } from '../model/labels'
+import { isFirstPageOnly, templateZones, templates } from '../model/templates'
+import type { Cv, LayoutBand, ZoneId } from '../model/types'
 import type { CvAction } from '../state/cvReducer'
 import { BlockContent } from './BlockContent'
 import { PageZone, ZoneSeparator } from './Page'
@@ -14,7 +15,6 @@ import type { DragSource, DropTarget } from './pageUtils'
 const FALLBACK_HEIGHT = 54
 const ITEM_MARGIN = 8
 
-// Mesure la hauteur de chaque bloc (et de chaque élément) dans le conteneur caché
 function measure(root: HTMLElement): Record<string, BlockHeights> {
   const result: Record<string, BlockHeights> = {}
   for (const slot of root.querySelectorAll<HTMLElement>('[data-measure-block]')) {
@@ -33,11 +33,16 @@ function measure(root: HTMLElement): Record<string, BlockHeights> {
   return result
 }
 
+const bandAxes: [ZoneId, LayoutBand][] = [
+  ['header', 'headerHeight'], ['top', 'topHeight'], ['bottom', 'bottomHeight'], ['footer', 'footerHeight'],
+]
+
 export function CvSheet({ cv, selectedBlockId, selectedButtonRef, editing, active, target, dispatch }: {
   cv: Cv; selectedBlockId: string | null; selectedButtonRef: RefObject<HTMLButtonElement | null>; editing: boolean
   active: DragSource | null; target: DropTarget | null; dispatch: Dispatch<CvAction>
 }) {
   const template = templates[cv.templateId]
+  const zones = templateZones(template)
   const viewportRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
@@ -66,7 +71,6 @@ export function CvSheet({ cv, selectedBlockId, selectedButtonRef, editing, activ
     return () => observer.disconnect()
   }, [])
 
-  // Mesure au premier rendu, puis avec un court anti-rebond quand le CV ou la mise en page change
   useEffect(() => {
     const run = () => {
       const root = measureRef.current
@@ -80,25 +84,41 @@ export function CvSheet({ cv, selectedBlockId, selectedButtonRef, editing, activ
     return () => window.clearTimeout(timer)
   }, [cv.blocks, cv.basics, cv.layout, cv.templateId, cv.language])
 
-  const pages = useMemo(() => {
-    const known: Record<string, BlockHeights> = {}
-    for (const block of cv.blocks) known[block.id] = heights[block.id] ?? { total: FALLBACK_HEIGHT }
-    return paginate(
-      template.zones.map((zone) => ({ zone: zone.id, blockIds: cv.blocks.filter((block) => block.zone === zone.id).map((block) => block.id) })),
-      pageCapacity(cv.templateId, cv.layout), known)
-  }, [cv.blocks, cv.layout, cv.templateId, heights, template])
+  const known = useMemo(() => {
+    const result: Record<string, BlockHeights> = {}
+    for (const block of cv.blocks) result[block.id] = heights[block.id] ?? { total: FALLBACK_HEIGHT }
+    return result
+  }, [cv.blocks, heights])
 
-  const tooLong = pages.flatMap((page) => Object.values(page.zones).flat()).find((piece) => piece?.tooLong)
+  // Chaque bande grandit au moins jusqu'à son contenu : rien n'est jamais caché
+  const minimums = useMemo(() => {
+    const content: Partial<Record<ZoneId, number>> = {}
+    for (const block of cv.blocks) {
+      if (!isFirstPageOnly(block.zone)) continue
+      const h = known[block.id]
+      content[block.zone] = (content[block.zone] ?? 0) + ('total' in h ? h.total : h.title + h.items.reduce((sum, item) => sum + item, 0) + (h.tail ?? 0))
+    }
+    return bandMinimums(cv.templateId, content)
+  }, [cv.blocks, cv.templateId, known])
+  const layout = useMemo(() => fitLayout(cv.templateId, cv.layout, minimums), [cv.templateId, cv.layout, minimums])
+  const shownCv = useMemo(() => ({ ...cv, layout }), [cv, layout])
+
+  const pages = useMemo(() => paginate(
+    zones.map((zone) => ({ zone: zone.id, blockIds: cv.blocks.filter((block) => block.zone === zone.id).map((block) => block.id) })),
+    pageCapacity(cv.templateId, layout), known), [cv.blocks, layout, cv.templateId, known, zones])
+
+  const overflowingZones = zones.filter((zone) =>
+    isFirstPageOnly(zone.id) && pages[0]?.zones[zone.id]?.some((piece) => piece.tooLong))
+  const tooLong = pages.flatMap((page) => Object.values(page.zones).flat()).find((piece) =>
+    piece?.tooLong && !zones.some((zone) => isFirstPageOnly(zone.id) && pageHasPiece(pages[0], zone.id, piece.blockId)))
   const tooLongTitle = tooLong ? cv.blocks.find((block) => block.id === tooLong.blockId)?.title : ''
   const widths = zoneWidthPercents(cv.templateId, cv.layout)
-  const headed = hasHeader(cv.templateId)
-  const oneColumn = cv.templateId === 'une-colonne'
 
   return (
     <div className="sheet-viewport" ref={viewportRef}>
-      <p className="preview-heading">Aperçu A4 · modèle {template.name}</p>
-      {(pages.length > 1 || tooLong) && <div className="sheet-banner" role="status">
-        {/* Les alertes de pages suivent la langue du CV */}
+      <p className="preview-heading">Aperçu A4 · n° {template.number} · {template.name}</p>
+      {/* Bandeau d'alertes toujours présent, de hauteur réservée : la feuille ne saute pas quand une alerte apparaît pendant qu'on pousse une ligne */}
+      <div className="sheet-banner" role="status">
         {pages.length === 2 && <p className="info">{cv.language === 'en' ? 'Your CV is 2 pages long.' : 'Ton CV fait 2 pages.'}</p>}
         {pages.length >= 3 && <p className="warning">{cv.language === 'en'
           ? `Your CV is ${pages.length} pages long: a CV ideally fits on 1 or 2 pages. Consider shortening it.`
@@ -106,31 +126,35 @@ export function CvSheet({ cv, selectedBlockId, selectedButtonRef, editing, activ
         {tooLong && <p className="warning">{cv.language === 'en'
           ? `The “${tooLongTitle}” block is longer than a full page.`
           : `Le bloc « ${tooLongTitle} » est plus long qu'une page entière.`}</p>}
-      </div>}
+        {overflowingZones.map((zone) => <p className="error" key={zone.id}>{cv.language === 'en'
+          ? `The “${zoneLabels.en[zone.id]}” area overflows: make it bigger or move a block.`
+          : `La zone « ${zoneLabels.fr[zone.id]} » déborde : agrandis-la ou déplace un bloc.`}</p>)}
+      </div>
       <SheetScaleContext.Provider value={scale}>
         <div className="sheet-scaler" style={{ width: PAGE_WIDTH * scale, height: sheetHeight * scale, ['--scale' as string]: scale }}>
           <div className="sheet" ref={sheetRef} style={{ width: PAGE_WIDTH, transform: `scale(${scale})` }}>
             {pages.map((page, pageIndex) => {
-              const withHeader = headed && pageIndex === 0
+              const grid = pageGrid(template, layout, pageIndex)
+              const pageZones = zones.filter((zone) => pageIndex === 0 || !isFirstPageOnly(zone.id))
               return (
                 <div className="sheet-page-wrap" key={pageIndex}>
                   <p className="page-label" lang="fr">Page {pageIndex + 1}</p>
-                  <div className={`page page-${cv.templateId}`} lang={cv.language}
-                    style={{
-                      gridTemplateColumns: oneColumn ? '100%' : `${cv.layout.columnSplit}% ${100 - cv.layout.columnSplit}%`,
-                      gridTemplateRows: withHeader ? `${cv.layout.headerHeight}% ${100 - cv.layout.headerHeight}%` : 'minmax(0, 1fr)',
-                    }}
+                  <div className={`page page-${template.id}`} lang={cv.language}
+                    style={{ ...grid }}
                     onClick={(event) => {
-                      if (event.target instanceof Element && !event.target.closest('button, a, [role="separator"]')) dispatch({ type: 'select', blockId: null })
+                      if (event.target instanceof Element && !event.target.closest('button, a, [role="separator"]')) {
+                        dispatch({ type: 'select', blockId: null })
+                      }
                     }}>
-                    {template.zones.filter((zone) => zone.id !== 'header' || withHeader).map((zone) => (
+                    {pageZones.map((zone) => (
                       <PageZone key={zone.id} zone={zone.id} pageIndex={pageIndex} pieces={page.zones[zone.id] ?? []}
                         isLast={!pages.slice(pageIndex + 1).some((later) => later.zones[zone.id])} cv={cv}
                         selectedBlockId={selectedBlockId} selectedButtonRef={selectedButtonRef} editing={editing}
                         active={active} target={target} dispatch={dispatch} />
                     ))}
-                    {!oneColumn && <ZoneSeparator axis="columnSplit" cv={cv} pageIndex={pageIndex} dispatch={dispatch} />}
-                    {withHeader && (oneColumn || cv.templateId === 'bandeau-deux-colonnes') && <ZoneSeparator axis="headerHeight" cv={cv} pageIndex={pageIndex} dispatch={dispatch} />}
+                    {pageIndex === 0 && template.columns !== 'one' && <ZoneSeparator axis="columnSplit" cv={shownCv} pageIndex={pageIndex} dispatch={dispatch} />}
+                    {pageIndex === 0 && bandAxes.filter(([zone]) => zones.some((item) => item.id === zone))
+                      .map(([zone, axis]) => <ZoneSeparator key={zone} axis={axis} cv={shownCv} minimum={minimums[zone] ?? 0} pageIndex={pageIndex} dispatch={dispatch} />)}
                   </div>
                 </div>
               )
@@ -139,7 +163,7 @@ export function CvSheet({ cv, selectedBlockId, selectedButtonRef, editing, activ
         </div>
       </SheetScaleContext.Provider>
       <div className="measure-box" ref={measureRef} aria-hidden="true">
-        {template.zones.map((zone) => (
+        {zones.map((zone) => (
           <section key={zone.id} className={`page-zone zone-${zone.id}`} lang={cv.language}
             style={{ width: PAGE_WIDTH * (widths[zone.id] ?? 100) / 100 }}>
             <div className="zone-content">
@@ -156,4 +180,8 @@ export function CvSheet({ cv, selectedBlockId, selectedButtonRef, editing, activ
       </div>
     </div>
   )
+}
+
+function pageHasPiece(page: { zones: Partial<Record<ZoneId, { blockId: string }[]>> }, zone: ZoneId, blockId: string): boolean {
+  return page.zones[zone]?.some((piece) => piece.blockId === blockId) ?? false
 }
