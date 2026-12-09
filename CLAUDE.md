@@ -26,5 +26,6 @@ Mes règles globales (~/.claude/CLAUDE.md) s'appliquent aussi.
 
 ## Repères
 - Dépôt : github.com/T-Anachronic/vitae-libre, branche main.
-- Lancer la page de test : `npm run dev`. Vérifier la compilation : `npm run build`.
+- Lancer la page de test : `npm run dev`, adresse fixe http://127.0.0.1:5173/. Vérifier la compilation : `npm run build`.
+- Les CV sont rangés par adresse dans le navigateur : ne jamais changer de port.
 - Les prompts Copilot précisent toujours de travailler dans le dossier principal, pas dans une copie isolée.
